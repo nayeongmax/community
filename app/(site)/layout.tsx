@@ -78,7 +78,7 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
               개인정보처리방침
             </Link>
             <span>·</span>
-            <Link href="/" className="hover:text-ink-mute">
+            <Link href="/games" className="hover:text-ink-mute">
               게임 랜드
             </Link>
             {admin && (
