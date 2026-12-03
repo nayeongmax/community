@@ -51,7 +51,7 @@ export default async function AdsPage() {
           커뮤니티 홈에서 확인하기 →
         </Link>
         {'  '}
-        <Link href="/" className="font-semibold text-ink-mute hover:text-ink ml-3">
+        <Link href="/games" className="font-semibold text-ink-mute hover:text-ink ml-3">
           메인(게임 랜드)에서 확인하기 →
         </Link>
       </p>
