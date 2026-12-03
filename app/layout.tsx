@@ -1,15 +1,9 @@
 import type { Metadata } from 'next';
-import { Noto_Sans_KR } from 'next/font/google';
 import { site } from '../lib/site';
 import './globals.css';
 import StorageWarning from '../components/StorageWarning';
 
-const noto = Noto_Sans_KR({
-  subsets: ['latin'],
-  weight: ['400', '500', '700', '900'],
-  variable: '--font-noto',
-  display: 'swap',
-});
+const fontFallback = { '--font-noto': '"Noto Sans KR", "Malgun Gothic", "Apple SD Gothic Neo"' } as React.CSSProperties;
 
 export const metadata: Metadata = {
   metadataBase: new URL(site.url),
@@ -31,7 +25,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="ko" className={noto.variable}>
+    <html lang="ko" style={fontFallback}>
       <body className="font-sans">
         <StorageWarning />
         {children}
