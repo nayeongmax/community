@@ -429,7 +429,11 @@ function postRow(cafe,entry,sample=false,pin){const key=sample?'sample:'+cafe.id
 async function discardVideo(id){try{await videoFile('readwrite',store=>store.delete(id))}catch{}}
 const inlineAdsKey='loop-inline-post-ads-v1';
 function inlineAds(){try{return JSON.parse(storage.get(inlineAdsKey,'{}'))||{}}catch{return {}}}
-function inlineAd(key){if(livePublishing())return document.createDocumentFragment();const section=node('aside','','inline-ad'),ad=inlineAds()[key];section.setAttribute('aria-label','게시글 본문 광고');
+function inlineAd(key){
+ if(livePublishing()){
+  const banner=node('aside');banner.dataset.loopPostBanner='';banner.hidden=true;banner.setAttribute('aria-label','본문 광고');mountPostBanner(banner);return banner
+ }
+ const section=node('aside','','inline-ad'),ad=inlineAds()[key];section.setAttribute('aria-label','게시글 본문 광고');
  if(ad?.image){const href=safeBannerLink(ad.link),banner=node(href?'a':'div','','banner-ad');if(href){banner.href=href;banner.target='_blank';banner.rel='sponsored noopener noreferrer'}banner.append(bannerImage(ad),node('span','광고','banner-badge'));section.append(banner)}
  else if(validGoogle(inlineGoogle()))showGoogle(section,inlineGoogle());
  else if(location.protocol==='file:'){section.append(node('div','본문 광고 자리 · 1200 × 320px','inline-ad-placeholder'))}
@@ -456,8 +460,6 @@ function renderPostPage(cafe,entry,sample,items){const key=sample?'sample:'+cafe
  if(!sample)actions.append(...postActions(cafe,entry).children);
  const count=countView(key),heading=node('div','','post-titlebar'),tags=hashtagList(entry.tags,sample?boardFor(cafe).id:undefined);heading.append(node('h1',entry.title),actions);
  if(tags)items.splice(Math.max(0,items.length-1),0,tags);
- const banner=node('aside');banner.dataset.loopPostBanner='';banner.hidden=true;banner.setAttribute('aria-label','본문 광고');
- if(livePublishing()){items.splice(Math.max(0,items.length-1),0,banner);mountPostBanner(banner)}
  panel.append(node('p',boardFor(cafe).name,'member'),heading,postMeta(entry),status,...items);const views=panel.querySelector('.loop-metrics>.loop-metric:last-child');if(views&&!views.querySelector('[data-count]'))views.textContent='👁 조회 '+count;view.append(back,panel)}
 let editGrant=null;
 function routeWrite(view){
