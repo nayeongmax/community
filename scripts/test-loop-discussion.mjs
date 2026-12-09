@@ -1,12 +1,14 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { handlerFor } from '../lib/loop-live-publication.mjs';
-import { articleParagraphs, readHashtags } from '../public/loop-post-content.mjs';
+import { articleLinks, articleParagraphs, readHashtags } from '../public/loop-post-content.mjs';
 
 assert.deepEqual(articleParagraphs('첫 문장입니다. 두 번째 문장입니다.'), ['첫 문장입니다.', '두 번째 문장입니다.']);
 assert.deepEqual(articleParagraphs('첫 줄\n1. 두 번째 줄\n\n다음 문단'), ['첫 줄\n1. 두 번째 줄', '다음 문단']);
 assert.deepEqual(readHashtags('#육아, #AI·콘텐츠 #ai·콘텐츠').tags, ['육아', 'AI·콘텐츠']);
 assert.ok(readHashtags('#<script>').invalid);
+assert.deepEqual(articleLinks('참고 (https://example.com/글?q=1&x=2).').map(item=>item.href).filter(Boolean),['https://example.com/%EA%B8%80?q=1&x=2']);
+assert.ok(!articleLinks('javascript:alert(1) https://name:password@example.com').some(item=>item.href));
 
 const records = new Map();
 let etag = 0;
@@ -282,6 +284,8 @@ uploaded.add(target.path);
 assert.equal((await videoCall(videoPost,'PUT',videoInput,videoHeaders)).status,201);
 assert.equal((await videoCall(videoAPI)).headers.get('location'),'https://storage.example/signed-download');
 assert.match(await (await videoCall(videoArticle)).text(),/<video class="attach" controls/);
+assert.equal((await videoCall(videoPost,'PUT',{...videoInput,body:'참고 https://example.com/?a=1&b=2.'},videoHeaders)).status,200);
+assert.match(await (await videoCall(videoArticle)).text(),/href="https:\/\/example\.com\/\?a=1&amp;b=2" target="_blank" rel="ugc noopener noreferrer"/);
 const publicVideoList = (await (await videoCall('/api/public-posts')).json()).posts;
 assert.equal(publicVideoList.find(item=>item.id===videoId).kind,'video');
 assert.equal((await videoCall(videoPost,'PUT',{...videoInput,public:false},videoHeaders)).status,403);

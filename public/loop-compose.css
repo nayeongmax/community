@@ -1,0 +1,53 @@
+body .compose-page {
+  width: min(100%, 820px);
+  padding: clamp(18px, 4vw, 36px);
+  border-radius: 18px;
+  box-shadow: 0 10px 30px #17386b0b;
+}
+
+.compose-page .compose-heading {
+  padding-bottom: 18px;
+  margin-bottom: 22px;
+  border-bottom: 1px solid var(--line);
+}
+
+.compose-page .compose-heading h1 { font-size: clamp(25px, 4vw, 32px); }
+.compose-page .compose-back { padding: 8px 11px; border-radius: 8px; }
+.compose-page .compose-back:hover { background: var(--soft); }
+.compose-page .form-panel { display: grid; gap: 19px; }
+.compose-page .form-panel > label { display: grid; gap: 7px; margin: 0; }
+.compose-page .form-panel > .compose-check { display: flex; }
+.compose-page .form-panel label > :is(input, select, textarea) { margin: 0; }
+.compose-page textarea { min-height: 240px; line-height: 1.65; }
+.compose-page .compose-hint { font-size: 13px; color: var(--muted); font-weight: 400; margin: 0; }
+.compose-page .compose-settings {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 222px), 1fr));
+  gap: 14px;
+  padding: 16px;
+  background: #f5f8fe;
+  border-radius: 12px;
+}
+
+.compose-page fieldset { min-width: 0; border: 0; padding: 0; margin: 0; }
+.compose-page legend { margin-bottom: 8px; font-size: 14px; font-weight: 700; }
+.compose-page .compose-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  background: #e8eef9;
+  border-radius: 9px;
+  padding: 4px;
+}
+
+.compose-page .compose-options label { position: relative; display: grid; margin: 0; cursor: pointer; }
+.compose-page .compose-options input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.compose-page .compose-options span { padding: 8px 4px; border-radius: 6px; text-align: center; font-size: 13px; color: var(--muted); }
+.compose-page .compose-options input:checked + span { color: var(--accent); background: white; font-weight: 700; box-shadow: 0 1px 4px #183c7720; }
+.compose-page .compose-options input:focus-visible + span { outline: 2px solid var(--accent); }
+.compose-page .compose-setting > .compose-hint { margin-top: 8px; }
+.compose-page .form-panel .compose-file { padding: 9px; background: #f8faff; border-style: dashed; }
+.compose-file::file-selector-button { margin-right: 10px; padding: 7px 10px; border: 0; border-radius: 6px; background: #e5edfc; color: #17468d; font: inherit; cursor: pointer; }
+.compose-footer { display: flex; justify-content: flex-end; border-top: 1px solid var(--line); padding-top: 16px; }
+.compose-footer button { min-width: 112px; font-weight: 700; }
+.compose-page [role="alert"]:empty { display: none; }

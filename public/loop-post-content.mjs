@@ -37,10 +37,33 @@ export function displayHashtags(tags, topic) {
 
 const sentenceSegmenter = new Intl.Segmenter('ko', { granularity: 'sentence' });
 
+export function articleLinks(text) {
+  const parts = [];
+  let offset = 0;
+  for (const match of text.matchAll(/https?:\/\/[^\s<>"'\x60]+/gi)) {
+    let label = match[0].replace(/[.,!?;:…。，！？、]+$/u, '');
+    while (/[)\]}]$/.test(label)) {
+      const close = label.at(-1);
+      const open = {')':'(',']':'[','}':'{'}[close];
+      if (label.split(close).length <= label.split(open).length) break;
+      label = label.slice(0, -1);
+    }
+    try {
+      const url = new URL(label);
+      if (url.username || url.password) continue;
+      parts.push({ text: text.slice(offset, match.index) }, { text: label, href: url.href });
+      offset = match.index + label.length;
+    } catch {}
+  }
+  parts.push({ text: text.slice(offset) });
+  return parts;
+}
+
 export function articleParagraphs(body) {
   const source = body.trim().replace(/\r\n?/g, '\n');
   if (!source) return [];
   if (source.includes('\n')) return source.split(/\n[ \t]*\n+/).map(paragraph => paragraph.trim()).filter(Boolean);
+  if (articleLinks(source).some(part => part.href)) return [source];
   return Array.from(sentenceSegmenter.segment(source), item => item.segment.trim()).filter(Boolean);
 }
 
