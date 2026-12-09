@@ -43,3 +43,9 @@ export function articleParagraphs(body) {
   if (source.includes('\n')) return source.split(/\n[ \t]*\n+/).map(paragraph => paragraph.trim()).filter(Boolean);
   return Array.from(sentenceSegmenter.segment(source), item => item.segment.trim()).filter(Boolean);
 }
+
+export function postNickname(value) {
+  if (typeof value !== 'string') return '';
+  const name = value.normalize('NFC').trim();
+  return name.length <= 24 && !/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(name) ? name : '';
+}
