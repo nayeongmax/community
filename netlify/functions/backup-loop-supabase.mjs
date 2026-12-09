@@ -5,7 +5,7 @@ export const config = { schedule:'15 19 * * *' };
 
 export default async () => {
   const url=process.env.SUPABASE_URL;
-  const secret=process.env.SUPABASE_SECRET_KEY||process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const secret=process.env.LOOP_BACKUP_SUPABASE_SECRET_KEY;
   if(process.env.LOOP_SUPABASE_BACKUP!=='true'||!url||!secret)return new Response(null,{status:204});
   const client=createClient(url,secret,{auth:{persistSession:false,autoRefreshToken:false}});
   let count=0;
