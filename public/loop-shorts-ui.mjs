@@ -20,7 +20,7 @@ export function homeShorts({ node, button, openDialog, dialog, group }) {
   const section = node('section','','loop-shorts');
   section.setAttribute('aria-labelledby','loop-shorts-heading');
   const header = node('div','','loop-shorts-head');
-  const heading = node('h2',group?shortsGroups[group]+' 쇼츠':'오늘의 쇼츠');
+  const heading = node('h2',group?shortsGroups[group]+' 쇼츠':'TODAY');
   heading.id = 'loop-shorts-heading';
   header.append(heading,node('span','YouTube'));
   const grid = node('div','','loop-shorts-grid');
