@@ -3,7 +3,7 @@
   align-items: center;
   gap: 9px;
 }
-.loop-header-account[hidden], .loop-header-badge[hidden] { display: none; }
+.loop-header-account[hidden], .loop-header-badge[hidden], #adSlots[hidden] { display: none; }
 .loop-header-account a {
   position: relative;
   display: grid;
