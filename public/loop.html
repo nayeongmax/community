@@ -384,10 +384,8 @@ function boardList(view,board){const section=board?.section||currentSection(),su
  layout.append(main);if(!loggedIn){const side=node('aside','','side'),account=node('section','','panel');account.append(node('h2','로그인'),authForm('login'));if(!livePublishing())account.append(button('체험판 둘러보기',()=>login(''),'preview-sample'));const ad=node('section','','sidebar-placement');ad.id='sidebarAd';side.append(account,ad);layout.append(side)}view.append(layout);refreshSidebarAd()}
 function postLikes({cafe,entry,sample}){const entryReactions=readReactions()[sample?'sample:'+cafe.id:postKeyFor(cafe,entry)];return totalReactions(withLegacyReactions(entryReactions?.likes,entryReactions?.likeCounts))}
 function attachmentType(cafe,entry,sample){const key=sample?'sample:'+cafe.id:postKeyFor(cafe,entry);if(!allowed('media:'+key))return '';if(entry.kind==='video'||entry.videoId)return 'video';return entry.kind==='photo'||entry.media||(sample&&cafe.photo)?'photo':''}
-function renderGalleryItem(container,cafe,entry,sample){
- const type=attachmentType(cafe,entry,sample),wrap=node('article','','board-gallery-card'),link=node('a','','gallery-link');
- link.href=entry.remote||entry.preferCanonical?entry.livePath:postRoute(cafe,entry,sample);
- const media=node('div','','gallery-media');media.setAttribute('aria-hidden','true');
+function renderAttachmentPreview(cafe,entry,sample,type,style){
+ const media=node('div','',style);media.setAttribute('aria-hidden','true');
  media.append(node('span',type==='video'?'영상':type==='photo'?'사진':'텍스트'));
  if(type==='photo'){
   const src=entry.preview||entry.media||(sample&&cafe.photo);
@@ -405,6 +403,12 @@ function renderGalleryItem(container,cafe,entry,sample){
    }catch{media.classList.add('gallery-unavailable')}
   })
  }
+ return media
+}
+function renderGalleryItem(container,cafe,entry,sample){
+ const type=attachmentType(cafe,entry,sample),wrap=node('article','','board-gallery-card'),link=node('a','','gallery-link');
+ link.href=entry.remote||entry.preferCanonical?entry.livePath:postRoute(cafe,entry,sample);
+ const media=renderAttachmentPreview(cafe,entry,sample,type,'gallery-media');
  const title=node('strong',entry.title,'gallery-title');title.title=entry.title;
  link.append(media,title);wrap.append(link);
  const actions=operatorMode()?operatorPostActions(cafe,entry,sample):!sample&&(entry.guestPassword||ownsEntry(entry))?postActions(cafe,entry):null;
@@ -731,18 +735,25 @@ function renderBannerEditor(index){const placement=adminPlacement,storeKey=banne
  return form}
 const moderationKey='loop-preview-moderation-v1';
 function loadModeration(){try{return JSON.parse(storage.get(moderationKey,'{}'))||{}}catch{return {}}}
-let moderation=loadModeration(),adminTab='body-ads',operatorSession={enabled:false,active:false};
+let moderation=loadModeration(),adminTab='body-ads',operatorSession={enabled:null,active:false},checkingOperator;
 function operatorMode(){return operatorSession.active}
 async function updateOperatorSession(){
- if(!livePublishing())return;
+ if(!livePublishing()||checkingOperator)return;
+ const previous=operatorSession;
  try{
-  const previous=operatorMode();
-  operatorSession=await operatorRequest('/api/loop-operator');
-  if(previous&&!operatorMode())sharedPosts=sharedPosts.filter(post=>!post.hidden);
-  if((previous!==operatorMode()&&!writing())||['#operator-login','#banner-admin','#write/notice'].includes(location.hash)||(!location.hash&&writePath()==='notice'))render();
-  if(previous!==operatorMode())refreshPublicPosts();
-  reloadCloudAds();
- }catch{}
+  checkingOperator=operatorRequest('/api/loop-operator');
+  const result=await checkingOperator;
+  if(operatorSession!==previous)return;
+  operatorSession=result;
+  const changed=previous.active!==operatorMode();
+  el('adAdmin').hidden=!operatorMode();
+  if(previous.active&&!operatorMode()){sharedPosts=sharedPosts.filter(post=>!post.hidden);managedCategories=false;await initCategories()}
+  const loginRoute=['#operator-login','#banner-admin'].includes(location.hash);
+  if((changed&&!writing())||(loginRoute&&previous.enabled!==result.enabled&&result.enabled===false)||(!location.hash&&writePath()==='notice'&&changed))render();
+  if(changed)refreshPublicPosts();
+  if(changed||previous.enabled===null)reloadCloudAds()
+ }catch{if(previous.enabled===null&&['#banner-admin','#operator-login'].includes(location.hash)){operatorSession={enabled:false,active:false};render()}}
+ finally{checkingOperator=undefined}
 }
 function allowed(key){return key.startsWith('sample:')?sampleVisible(key.slice(7)):!moderation[key]}
 function legacyEntryId(entry){return 'old-'+(entry.createdAt||0)+'-'+encodeURIComponent(entry.title)}
@@ -759,8 +770,24 @@ const koreaDate=new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',year:'num
 function postTime(value){const date=node('time','','post-time');if(value&&Number.isFinite(Number(value))){const instant=new Date(Number(value));date.dateTime=instant.toISOString();date.textContent=koreaDate.format(instant)}return date}
 function metric(icon,label,value){const span=node('span',icon+' '+value,'post-metric');span.setAttribute('aria-label',label+' '+value);span.title=label+' '+value;return span}
 function postRow(cafe,entry,sample=false,pin){const key=sample?'sample:'+cafe.id:postKeyFor(cafe,entry),row=node('a','','row post-row'),line=node('div','','post-row-title'),meta=node('div','','post-row-meta');row.href=entry.remote||entry.preferCanonical?entry.livePath:postRoute(cafe,entry,sample);
+ const attachment=attachmentType(cafe,entry,sample);
+ if(attachment){
+  const title=node('strong',entry.title),description=node('div','','post-preview-context'),content=node('div','','post-preview-content');
+  const comments=commentCount(key);
+  title.title=entry.title;
+  line.append(title);
+  if(pin==='📌')line.prepend(node('span','📌','post-pin'));
+  if(comments){const badge=node('span','['+comments+']','post-preview-comments');badge.setAttribute('aria-label','댓글 '+comments);line.append(badge)}
+  if(operatorMode()&&entryState(cafe,entry,sample)==='hidden')line.append(node('span','비공개','managed-tag'));
+  description.append(node('span',postNickname(entry.nickname)||'익명'),node('span',boardFor(cafe).name),postTime(entry.createdAt));
+  content.append(line,description);row.classList.add('post-preview-row');
+  const preview=renderAttachmentPreview(cafe,entry,sample,attachment,'post-list-preview');
+  preview.removeAttribute('aria-hidden');preview.setAttribute('role','img');preview.setAttribute('aria-label',attachment==='video'?'영상 첨부':'사진 첨부');
+  if(pin==='♥')meta.append(metric('♥','좋아요',postLikes({cafe,entry,sample})));
+  meta.append(metric('👁','조회',viewCounts()[key]||0));
+  row.append(preview,content,meta);return row
+ }
  line.append(node('span',boardFor(cafe).name,'board-tag'),node('strong',entry.title));
- if((entry.kind||entry.media||entry.videoId||(sample&&cafe.photo))&&allowed('media:'+key)){const icon=node('span',entry.kind==='video'||entry.videoId?'🎬':'🖼️','post-attachment-icon');icon.setAttribute('aria-label',entry.kind==='video'||entry.videoId?'영상 첨부':'이미지 첨부');line.append(icon)}
  if(operatorMode()&&entryState(cafe,entry,sample)==='hidden')line.append(node('span','비공개','managed-tag'));
  if(pin==='📌')line.prepend(node('span','📌','post-pin'));
  if(pin==='♥')meta.append(metric('♥','좋아요',postLikes({cafe,entry,sample})));
@@ -1020,7 +1047,7 @@ function renderOperatorLogin(view){
  key.type='password';key.autocomplete='current-password';key.required=true;label.append(key);
  status.setAttribute('role','status');
  form.append(node('h1','운영자 로그인'),label,status,submit);
- if(!operatorSession.enabled)status.textContent='Netlify에 운영자 키를 설정하면 로그인할 수 있습니다.';
+ if(operatorSession.enabled===false)status.textContent='운영자 설정을 확인해 주세요.';
  form.onsubmit=async event=>{
   event.preventDefault();
   if(submit.disabled)return;
@@ -1034,7 +1061,7 @@ function renderOperatorLogin(view){
  panel.append(form);view.append(panel)
 }
 function renderBannerAdmin(view){
- if(!operatorMode()){view.append(node('p','운영자 권한이 필요합니다.','panel'));return}
+ if(!operatorMode()){renderOperatorLogin(view);return}
  const heading=node('div','','topline'),actions=node('div','','loop-admin-actions'),status=node('p');
  status.id='adStatus';status.setAttribute('role','status');
  actions.append(button('글 목록',()=>{location.href=boardLink('')}),button('운영자 로그아웃',async()=>{
@@ -1137,6 +1164,7 @@ function render(){if(playingUrl){URL.revokeObjectURL(playingUrl);playingUrl=unde
  if(routeManagePost(view)||routeWrite(view)||routePost(view))return;lastViewed='';const cafe=selected();if(location.hash==='#banner-admin'){renderBannerAdmin(view);return}if(['#login','#signup','#lookup','#recover','#reset-password'].includes(location.hash)){loginPage(view,location.hash.slice(1));return}if(cafe)renderCafe(view,cafe);else if(boardPathId(location.pathname)&&!location.hash&&!currentSection())view.append(node('p','게시판을 찾을 수 없습니다.','panel'));else renderDirectory(view)}
 el('home').href=boardLink('');el('account').onclick=()=>login();window.addEventListener('hashchange',()=>{if(el('dialog').open)el('dialog').close();query=new URLSearchParams(location.search).get('q')||'';render();if(operatorMode()&&location.hash==='#banner-admin'&&pendingBannerEditor!==null){const index=pendingBannerEditor;pendingBannerEditor=null;openBannerEditor(index,null)}});window.addEventListener('storage',event=>{if(event.key===sidebarKey){refreshSidebarAd();return}if(event.key===moderationKey){moderation=loadModeration();if(el('dialog').open)el('dialog').close();render();return}const placement=Object.keys(bannerKeys).find(key=>event.key===bannerKeys[key]);if(placement){inventory[placement]=loadBanners(placement);renderBanners();refreshSidebarAd();return}if(event.key!==postKey&&event.key!==cafeKey)return;try{posts=JSON.parse(storage.get(postKey,'{}'));created=JSON.parse(storage.get(cafeKey,'[]'));cafes.splice(0,cafes.length,noticeBoard,...boards,...created,...defaultCafes,...localSamples);if(!el('dialog').open)render()}catch{}});setInterval(()=>{renderBanners();refreshSidebarAd()},1000);render();if(livePublishing()){initLiveMember();refreshPublicPosts();updateOperatorSession();setInterval(refreshPublicPosts,30000)}
 initCategories();
+if(livePublishing())window.addEventListener('focus',updateOperatorSession);
 </script></body></html>
 
 
