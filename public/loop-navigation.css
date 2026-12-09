@@ -43,3 +43,5 @@
 .board-gallery-card .loop-post-moderation{margin-top:5px}
 .managed-tag{white-space:nowrap}
 .loop-notice-strip .loop-post-moderation button{background:#fff;border-color:#fff;color:#223750}.loop-notice-strip .loop-post-moderation .danger{color:#9f3545}.loop-notice-strip .loop-post-moderation-feedback{color:#ffe0e7}
+.loop-google-signin{display:flex;justify-content:center;margin-top:10px;padding:8px 12px;border:1px solid #dbe5f2;border-radius:8px;background:#fff;color:#172746;font-size:.875rem;font-weight:700}
+.loop-google-signin:hover{background:#f3f7fc}

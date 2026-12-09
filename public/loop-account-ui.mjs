@@ -315,10 +315,10 @@ export function createAccountViews({ header, getLocal, getClaims, getProfile, sa
       } else pencil.focus();
     }
 
-    form.addEventListener('submit',event=>{
+    form.addEventListener('submit',async event=>{
       event.preventDefault();
       try {
-        saveProfile({...getProfile(),nickname:field.value});
+        await saveProfile({...getProfile(),nickname:field.value});
         displayProfile();
         showNameEditor(false);
         feedback('닉네임을 저장했어요.');
@@ -331,10 +331,10 @@ export function createAccountViews({ header, getLocal, getClaims, getProfile, sa
       }
     });
 
-    function savePhoto(photo) {
+    async function savePhoto(photo) {
       if (!overview.isConnected||!loggedIn()) return;
       try {
-        saveProfile({...getProfile(),photo});
+        await saveProfile({...getProfile(),photo});
         displayProfile();
         feedback(photo?'프로필 사진을 저장했어요.':'기본 사진으로 바꿨어요.');
       } catch(error) { feedback(error.message,true); }
