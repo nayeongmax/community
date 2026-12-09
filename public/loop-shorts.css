@@ -28,15 +28,28 @@
 .loop-shorts-play::after { margin-left: 2px; border-block: 5px solid transparent; border-left: 8px solid #fff; content: ""; }
 .loop-shorts-copy { display: grid; width: 100%; gap: 3px; padding: 8px 10px 9px; }
 .loop-shorts-topic { color: #2058bf; font-size: 11px; font-weight: 700; }
+.loop-shorts-labels { display:flex; align-items:center; flex-wrap:wrap; gap:4px 6px; }
+.loop-shorts-promo { padding: 0 4px; border-radius: 4px; color: #524117; background: #fff2cd; font-size: 10px; font-weight: 700; }
 .loop-shorts-copy strong { display: -webkit-box; overflow: hidden; font-size: 14px; line-height: 1.35; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .loop-shorts-channel { overflow: hidden; color: #52647b; font-size: 11px; white-space: nowrap; text-overflow: ellipsis; }
 .loop-shorts-dialog .loop-shorts-player { width: min(100%,340px); height: min(63dvh,540px); min-height: 200px; margin: 0 auto 10px; }
+.loop-shorts-dialog h2 { padding-right: 42px; }
+.loop-shorts-dialog #actions:empty { display:none; }
+.loop-shorts-dialog .loop-shorts-close { position:absolute; top:13px; right:13px; display:grid; width:34px; height:34px; place-items:center; padding:0; border-radius:50%; font-size:23px; line-height:1; }
 .loop-shorts-player iframe { display: block; width: 100%; height: 100%; border: 0; border-radius: 10px; background: #111; }
-.loop-shorts-original { display: inline-block; color: #2058bf; font-size: 13px; text-decoration: none; }
+.loop-shorts-admin-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+.loop-shorts-admin fieldset { min-width:0; margin:0; padding:10px 12px; border:1px solid #dce6f3; border-radius:9px; }
+.loop-shorts-admin legend { padding-inline:4px; font-size:14px; font-weight:700; }
+.loop-shorts-admin label { display:grid; gap:5px; margin:5px 0 10px; font-size:13px; }
+.loop-shorts-admin input { min-width:0; padding:7px 8px; border:1px solid #dce6f3; border-radius:7px; }
+.loop-shorts-admin input[type="password"] { width:min(100%,360px); }
+.loop-shorts-admin form > label { margin-top:13px; }
+.loop-shorts-admin [role="status"] { margin:10px 0 0; }
 @media (max-width: 560px) {
   .loop-shorts { padding: 10px; }
   .loop-shorts-grid { gap: 6px; }
   .loop-shorts-thumb { aspect-ratio: 5/4; }
   .loop-shorts-copy { padding: 6px; }
   .loop-shorts-copy strong { font-size: 12px; }
+  .loop-shorts-admin-grid { grid-template-columns:1fr; }
 }

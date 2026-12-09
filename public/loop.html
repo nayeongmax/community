@@ -21,7 +21,7 @@ import { createAccountViews } from '/loop-account-ui.mjs';
 import { readProfile, saveProfile } from '/loop-profile.mjs';
 import { loopOperator } from '/loop-site-operator.mjs';
 import { totalReactions, withLegacyReactions } from '/loop-reaction-counts.mjs';
-import { homeShorts } from '/loop-shorts-ui.mjs';
+import { homeShorts, manageShorts } from '/loop-shorts-ui.mjs';
 const localSamples=[
  ['mapo-parents','마포 육아 이야기','서울 마포구','육아·교육','아이와 갈 만한 곳, 돌봄 정보를 나눠요.','주말에 아이와 갈 만한 실내 놀이터'],
  ['mapo-news','마포 동네 소식','서울 마포구','동네 소식','동네 행사와 생활에 필요한 소식을 공유해요.','이번 주 도서관 어린이 행사'],
@@ -94,7 +94,7 @@ function node(tag,text,className){const result=document.createElement(tag);if(te
 function button(text,action,style,pressed){const b=node('button',text,style);b.type='button';b.onclick=action;if(pressed!==undefined)b.setAttribute('aria-pressed',String(pressed));return b}
 function selected(){return cafes.find(cafe=>location.hash==='#'+cafe.id&&boardVisible(cafe)&&allowed('group:'+cafe.id))}
 function member(){return loggedIn}
-function openDialog(title,body,actions){el('dialogTitle').textContent=title;el('dialogBody').replaceChildren(...body);el('actions').replaceChildren(...actions,button('닫기',()=>el('dialog').close()));el('dialog').showModal()}
+function openDialog(title,body,actions,footerClose=true){el('dialogTitle').textContent=title;el('dialogBody').replaceChildren(...body);el('actions').replaceChildren(...actions,...(footerClose?[button('닫기',()=>el('dialog').close())]:[]));el('dialog').showModal()}
 let returnRoute=''; function login(next=location.hash){returnRoute=typeof next==='string'?next:location.hash;location.hash='login'}
 // Preview accounts and credentials live only in memory for this page session.
 const demoAccounts=new Map();
@@ -207,7 +207,7 @@ function boardNav(current,section){const nav=node('nav','','board-menu');nav.set
  for(const [name,hash] of [['전체 글',''],...sections.filter(([,id])=>categoryVisible(id))]){const link=node('a',name);link.href='#'+hash;if(section===name||(!section&&!hash))link.setAttribute('aria-current','page');main.append(link)}nav.append(main);
  if(section){const children=node('div','','board-menu-line board-sub-tabs');for(const board of boards.filter(item=>item.section===section)){if(!boardVisible(board)||!allowed('group:'+board.id))continue;const link=node('a',board.name);link.href='#'+board.id;if(current===board)link.setAttribute('aria-current','page');children.append(link)}nav.append(children)}return nav}
 function boardList(view,board){const section=board?.section||currentSection();view.append(boardNav(board,section));
- if(!board&&!section&&!query)view.append(homeShorts({node,button,openDialog,dialog:el('dialog')}));
+ if(!query&&(!section||section==='육아'||section==='부업'))view.append(homeShorts({node,button,openDialog,dialog:el('dialog'),group:section==='육아'?'parent':section==='부업'?'work':null}));
  const layout=node('div','',loggedIn?'layout layout-full':'layout'),main=node('section','','panel board-list'),head=node('div','','topline');
  head.append(node('h1',board?.name||section||'최신 글'));const tools=node('div','','board-tools');
  const write=node('a','글쓰기','primary write-link');write.href='#write/'+(board?.id||sections.find(([label])=>label===section)?.[1]||'all');
@@ -266,7 +266,7 @@ async function syncPublicPost(cafe,entry,remove=false){const id=publicPostId(ent
  if(!response.ok){const data=await response.json().catch(()=>null);throw new Error(data?.message||'공개 글을 서버에 저장할 수 없습니다.')}
  return remove?null:response.json()
 }
-async function refreshPublicPosts(){if(!livePublishing())return;try{const response=await fetch('/api/public-posts');if(!response.ok)return;const {posts:remote}=await response.json();sharedPosts=remote;if(!el('dialog').open&&!/^#(?:write|my)(?:\/|$)|\/post\//.test(location.hash))render()}catch{}}
+async function refreshPublicPosts(){if(!livePublishing())return;try{const response=await fetch('/api/public-posts');if(!response.ok)return;const {posts:remote}=await response.json();sharedPosts=remote;if(!el('dialog').open&&!/^#(?:write|my|banner-admin)(?:\/|$)|\/post\//.test(location.hash))render()}catch{}}
 function compose(cafe,editing,section,backHref){const canEdit=()=>!editing||(editing.guestPassword?editGrant===postRoute(cafe,editing)+'/edit':ownsEntry(editing));if(!canEdit())return;const notice=cafe===noticeBoard;if(notice&&!operatorMode())return;const guest=notice?false:editing?editing.guest===true:!loggedIn;const publicationId=editing?.liveId||crypto.randomUUID();const form=node('form','','form-panel'),title=node('input'),body=node('textarea'),url=node('input'),file=node('input'),status=node('p');title.required=true;title.maxLength=90;body.required=true;body.maxLength=3000;body.rows=9;url.type='url';file.type='file';file.accept='image/png,image/jpeg,image/webp,video/mp4,video/webm';status.setAttribute('role','alert');
  const tags=node('input'),tagsHint=node('span','띄어쓰기나 쉼표로 구분해 최대 8개까지 입력할 수 있어요.','sub');
  tags.maxLength=208;tags.placeholder='#육아정보 #등원준비';tags.autocomplete='off';tags.value=displayHashtags(editing?.tags).map(tag=>'#'+tag).join(' ');
@@ -529,7 +529,7 @@ function bannerOverview(placement){
  }
  panel.append(grid);return panel
 }
-function renderBannerAdmin(view){const heading=node('div','','topline'),status=node('p');status.id='adStatus';status.setAttribute('role','status');heading.append(node('h1','사이트 운영자 패널'),button('홈으로',()=>{location.hash=''}));const tabs=node('div','','tabs');for(const [key,label] of [['ads','광고 배너'],['content','목록에서 글 관리'],['notices','공지사항'],['categories','카테고리 관리'],['publish','기존 공개 글 옮기기']])tabs.append(button(label,()=>{adminTab=key;render()},'',adminTab===key));view.append(heading,node('p','운영자 체험 화면 · 이 브라우저에서만 변경됩니다.','sub'),tabs,status);
+function renderBannerAdmin(view){const heading=node('div','','topline'),status=node('p');status.id='adStatus';status.setAttribute('role','status');heading.append(node('h1','사이트 운영자 패널'),button('홈으로',()=>{location.hash=''}));const tabs=node('div','','tabs');for(const [key,label] of [['ads','광고 배너'],['shorts','쇼츠 홍보'],['content','목록에서 글 관리'],['notices','공지사항'],['categories','카테고리 관리'],['publish','기존 공개 글 옮기기']])tabs.append(button(label,()=>{adminTab=key;render()},'',adminTab===key));view.append(heading,tabs,status);if(adminTab==='shorts'){view.append(manageShorts({node,button}));return}tabs.before(node('p','운영자 체험 화면 · 이 브라우저에서만 변경됩니다.','sub'));
  if(adminTab==='categories'){if(location.protocol==='file:')renderCategoryAdmin(view);else view.append(node('p','카테고리 관리는 운영자 권한 연결 후 사용할 수 있습니다.','sub'));return}
  if(adminTab==='notices'){view.append(node('p','등록한 공지는 전체 글과 각 게시판 상단에 고정됩니다.','sub'));if(location.protocol==='file:')view.append(button('공지사항 작성',()=>{operatorEnabled=true;location.hash='write/notice'},'primary'));return}
  if(adminTab==='content'){view.append(node('p','글 목록의 X 버튼에서 삭제, 비공개, 공개 복원을 할 수 있습니다.','sub'));if(location.protocol==='file:')view.append(button('운영자 모드로 글 목록 열기',()=>{operatorEnabled=true;location.hash='';render()},'primary'));else view.append(node('p','운영 사이트에서는 서버 운영자 권한 연결이 필요합니다.','sub'));return}if(adminTab==='publish'){const guide=node('section','','panel export-guide'),steps=node('ol');
