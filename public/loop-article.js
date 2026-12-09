@@ -1,3 +1,5 @@
+import { rememberActivity } from '/loop-account-ui.mjs';
+
 export function mountDiscussion(article, endpoint, initializeSession = false) {
   const status = article.querySelector('.loop-feedback');
   const list = article.querySelector('[data-comment-list]');
@@ -52,6 +54,7 @@ export function mountDiscussion(article, endpoint, initializeSession = false) {
     status.textContent = '';
     try {
       discussion = await request(action);
+      rememberActivity(endpoint);
       drawCounts();
       after?.();
     } catch (error) {

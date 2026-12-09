@@ -102,4 +102,23 @@ const secondReader = await (await call(sample,'GET',undefined,visitorB)).json();
 assert.equal(secondReader.comments.at(-1).body,'익명 참여');
 assert.equal(secondReader.comments.at(-1).own,false);
 assert.equal((await call('/api/public-samples/parent-groupbuy/discussion')).status,404);
-console.log('Article paragraphs, hashtags, sitemap and shared anonymous discussion verified.');
+
+const activityPath = '/api/loop-activity';
+const ownerActivity = await (await call(activityPath,'POST',{
+  discover:true,posts:[{id,token:'a'.repeat(64)}],
+},visitorA)).json();
+const notify = ownerActivity.entries.find(entry=>entry.id===id).notifications;
+assert.ok(notify.some(item=>item.kind==='comment'&&item.body==='답글'));
+assert.equal((await call(activityPath,'POST',{discover:true})).status,403);
+const unauthorized = await (await call(activityPath,'POST',{
+  discover:true,posts:[{id,token:'b'.repeat(64)}],
+},visitorA)).json();
+assert.ok(!unauthorized.entries.find(entry=>entry.id===id)?.notifications.length);
+const individual = await (await call(activityPath,'POST',{discover:true},visitorB)).json();
+assert.ok(individual.entries.find(entry=>entry.id===id).comments.some(item=>item.body==='답글'));
+await send({type:'vote',vote:'like'},visitorB);
+const likes = await (await call(activityPath,'POST',{targets:[id]},visitorB)).json();
+assert.equal(likes.entries[0].likes[0].message,'게시글 공감');
+const inbox = await (await call(activityPath,'POST',{posts:[{id,token:'a'.repeat(64)}]},visitorA)).json();
+assert.ok(inbox.entries[0].notifications.some(item=>item.kind==='like'&&item.createdAt));
+console.log('Article paragraphs, hashtags, shared discussion, scoped activity and notifications verified.');
