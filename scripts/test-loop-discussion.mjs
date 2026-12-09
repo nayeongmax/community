@@ -249,3 +249,51 @@ assert.equal((await adminCall(sampleDiscussion,'GET',undefined,operatorHeaders))
 assert.equal((await (await adminCall('/api/public-posts')).json()).sampleStatuses['work-talk'],'deleted');
 assert.equal((await adminCall('/api/public-samples/parent-groupbuy?status=hidden','PATCH',undefined,operatorHeaders)).status,200);
 console.log('Built-in posts can be hidden, restored and deleted by site operators.');
+
+const videoId = '774583b3-aa30-45d3-9875-61eebb9fab2c';
+const videoArticle = '/live-posts/'+videoId;
+const videoPost = '/api/public-posts/'+videoId;
+const videoAPI = videoPost+'/video';
+const videoToken = 'c'.repeat(64);
+const videoHeaders = { 'X-Loop-Edit-Token': videoToken };
+const memberHeaders = { Cookie: 'test-member=1' };
+const uploaded = new Set();
+const media = {
+  prepare: async (prefix,type,size) => type==='video/mp4'&&size>0&&size<=50_000_000
+    ? {path:prefix+'3d2fa636-86ff-4af9-9a1c-c1041e043342.mp4',url:'https://storage.example/signed-upload'} : null,
+  exists: async path => uploaded.has(path),
+  playback: async () => 'https://storage.example/signed-download',
+  remove: async path => { uploaded.delete(path); },
+};
+const videoHandler = handlerFor(store, {'work-talk':'부업 수다'}, origin, undefined, {
+  video:media, member:async request=>request.headers.get('cookie')===memberHeaders.Cookie,
+});
+const videoCall = (path, method = 'GET', body, headers = {}) => videoHandler(new Request(origin+path,{
+  method,body:body&&JSON.stringify(body),
+  headers:{Origin:origin,'Content-Type':'application/json',...headers},
+}));
+const uploadRequest = videoAPI+'?type=video%2Fmp4&size=1024';
+assert.equal((await videoCall(uploadRequest,'POST',null,{...videoHeaders,Origin:'https://other.example'})).status,403);
+assert.equal((await videoCall(uploadRequest.replace('1024','50000001'),'POST',null,videoHeaders)).status,400);
+const target = await (await videoCall(uploadRequest,'POST',null,videoHeaders)).json();
+const videoInput = {boardId:'work-talk',title:'첨부 영상',body:'링크 없이 게시',video:target.path};
+assert.equal((await videoCall(videoPost,'PUT',videoInput,videoHeaders)).status,409);
+uploaded.add(target.path);
+assert.equal((await videoCall(videoPost,'PUT',videoInput,videoHeaders)).status,201);
+assert.equal((await videoCall(videoAPI)).headers.get('location'),'https://storage.example/signed-download');
+assert.match(await (await videoCall(videoArticle)).text(),/<video class="attach" controls/);
+const publicVideoList = (await (await videoCall('/api/public-posts')).json()).posts;
+assert.equal(publicVideoList.find(item=>item.id===videoId).kind,'video');
+assert.equal((await videoCall(videoPost,'PUT',{...videoInput,public:false},videoHeaders)).status,403);
+assert.equal((await videoCall(videoPost,'PUT',{...videoInput,public:false},{...videoHeaders,...memberHeaders})).status,200);
+assert.equal((await videoCall(videoArticle)).status,404);
+assert.equal((await videoCall(videoAPI)).status,404);
+assert.equal((await videoCall(videoAPI,'GET',null,memberHeaders)).status,302);
+assert.equal((await videoCall(videoArticle,'GET',null,memberHeaders)).headers.get('X-Robots-Tag'),'noindex');
+assert.ok(!(await (await videoCall('/live-sitemap.xml')).text()).includes(videoId));
+assert.ok((await (await videoCall('/api/public-posts?members=1','GET',null,memberHeaders)).json()).posts.some(item=>item.id===videoId));
+assert.ok(!(await (await videoCall('/api/public-posts?members=1')).json()).posts.some(item=>item.id===videoId));
+assert.equal((await videoCall(videoPost,'DELETE',null,videoHeaders)).status,204);
+assert.ok(!uploaded.has(target.path));
+assert.equal((await videoCall(videoAPI)).status,404);
+console.log('Direct video publishing, separate browser playback, member access, and attachment removal verified.');
