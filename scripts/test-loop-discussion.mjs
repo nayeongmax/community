@@ -160,7 +160,7 @@ const inbox = await (await call(activityPath,'POST',{posts:[{id,token:'a'.repeat
 assert.equal(inbox.entries[0].notifications.filter(item=>item.kind==='like'&&item.createdAt).length,1);
 console.log('Article paragraphs, hashtags, shared discussion, scoped activity and notifications verified.');
 
-const operatorSecret = 'only-used-in-the-isolated-operator-test';
+const operatorSecret = 'fixture-key-1234567890';
 const adminHandle = handlerFor(store, { 'work-talk':'부업 수다', notices:'공지사항' }, origin, operatorSecret);
 function adminCall(path, method='GET', body, headers={}) {
   return adminHandle(new Request(origin+path,{
