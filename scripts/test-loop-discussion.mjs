@@ -1,0 +1,82 @@
+import assert from 'node:assert/strict';
+import { handlerFor } from '../lib/loop-live-publication.mjs';
+
+const records = new Map();
+let etag = 0;
+const store = {
+  async *list() { yield { blobs: [...records.keys()].map(key => ({ key })) }; },
+  async get(key) { return structuredClone(records.get(key)?.data ?? null); },
+  async getWithMetadata(key) { return structuredClone(records.get(key) ?? null); },
+  async setJSON(key, data, condition) {
+    const current = records.get(key);
+    if (condition.onlyIfNew && current || condition.onlyIfMatch && current?.etag !== condition.onlyIfMatch) {
+      return { modified: false };
+    }
+    records.set(key, { data: structuredClone(data), etag: String(++etag) });
+    return { modified: true };
+  },
+};
+const origin = 'https://loop.example';
+const id = '1ae631e1-8930-4246-ad72-b3348c921136';
+const detail = '/live-posts/'+id;
+const post = '/api/public-posts/'+id;
+const discussion = post+'/discussion';
+const handle = handlerFor(store, { 'work-talk': '부업 수다' }, origin);
+function call(path, method = 'GET', body, headers = {}) {
+  return handle(new Request(origin+path, {
+    method, body: body && JSON.stringify(body),
+    headers: { Origin: origin, 'Content-Type': 'application/json', ...headers },
+  }));
+}
+const created = await call(post, 'PUT', {
+  title: '<테스트 게시글>', body: 'LOOP 운영팀 시작글\n\n본문 <그대로>', boardId: 'work-talk',
+}, { 'X-Loop-Edit-Token': 'a'.repeat(64) });
+assert.equal(created.status, 201);
+const page = await call(detail);
+const html = await page.text();
+assert.ok(html.includes('href="'+origin+detail+'"'));
+assert.ok(html.includes('본문 &lt;그대로&gt;'));
+assert.ok(html.includes('data-comment-list'));
+assert.ok(html.includes('data-count="views"'));
+assert.ok(html.includes('type="application/ld+json"'));
+assert.ok(!html.includes(records.get(id).data.editHash));
+const cookie = page.headers.get('set-cookie');
+assert.match(cookie, /HttpOnly; SameSite=Lax; Secure/);
+const visitorA = { Cookie: cookie.split(';')[0] };
+const visitorB = { Cookie: (await call(detail)).headers.get('set-cookie').split(';')[0] };
+const send = (action, headers = visitorA) => call(discussion, 'POST', action, headers);
+
+assert.equal((await send({ type: 'view' }, {})).status, 403);
+assert.equal((await send({ type: 'vote', vote: 'like' }, { ...visitorA, Origin: 'https://different.example' })).status, 403);
+await Promise.all([send({ type: 'view' }), send({ type: 'view' }, visitorB)]);
+assert.equal((await (await send({ type: 'vote', vote: 'like' })).json()).likes, 1);
+let state = await (await send({ type: 'vote', vote: 'dislike' })).json();
+assert.deepEqual([state.views, state.likes, state.dislikes], [2, 0, 1]);
+assert.equal((await (await send({ type: 'vote', vote: null })).json()).vote, null);
+
+state = await (await send({ type: 'comment', author: '첫 독자', body: '첫 댓글' })).json();
+const [comment] = state.comments;
+assert.ok(comment.own);
+assert.ok(!('owner' in comment));
+state = await (await send({ type: 'comment', body: '답글', parent: comment.id }, visitorB)).json();
+assert.equal(state.commentCount, 2);
+assert.equal(state.comments[1].parent, comment.id);
+assert.equal(state.comments[0].own, false);
+assert.equal((await send({ type: 'edit', id: comment.id, body: '다른 사람의 수정' }, visitorB)).status, 403);
+state = await (await send({ type: 'heart', id: comment.id, active: true }, visitorB)).json();
+assert.equal(state.comments[0].hearts, 1);
+assert.equal(state.comments[0].hearted, true);
+state = await (await send({ type: 'edit', id: comment.id, body: '수정한 댓글' })).json();
+assert.equal(state.comments[0].body, '수정한 댓글');
+state = await (await send({ type: 'delete', id: comment.id })).json();
+assert.equal(state.commentCount, 1);
+assert.ok(state.comments[0].deleted);
+assert.equal(state.comments[1].body, '답글');
+
+const updated = await (await call(detail)).text();
+assert.ok(updated.includes('data-count="commentCount">1'));
+assert.ok(updated.includes('data-count="views">2'));
+const sitemap = await (await call('/live-sitemap.xml')).text();
+assert.ok(sitemap.includes(origin+detail));
+assert.equal((sitemap.match(/<loc>/g) || []).length, 1);
+console.log('Article HTML and canonical URL, sitemap, shared views and reactions, nested comments, editing and ownership verified.');
