@@ -1,5 +1,11 @@
 import assert from 'node:assert/strict';
 import { handlerFor } from '../lib/loop-live-publication.mjs';
+import { articleParagraphs, readHashtags } from '../public/loop-post-content.mjs';
+
+assert.deepEqual(articleParagraphs('첫 문장입니다. 두 번째 문장입니다.'), ['첫 문장입니다.', '두 번째 문장입니다.']);
+assert.deepEqual(articleParagraphs('첫 줄\n1. 두 번째 줄\n\n다음 문단'), ['첫 줄\n1. 두 번째 줄', '다음 문단']);
+assert.deepEqual(readHashtags('#육아, #AI·콘텐츠 #ai·콘텐츠').tags, ['육아', 'AI·콘텐츠']);
+assert.ok(readHashtags('#<script>').invalid);
 
 const records = new Map();
 let etag = 0;
@@ -29,13 +35,16 @@ function call(path, method = 'GET', body, headers = {}) {
   }));
 }
 const created = await call(post, 'PUT', {
-  title: '<테스트 게시글>', body: 'LOOP 운영팀 시작글\n\n본문 <그대로>', boardId: 'work-talk',
+  title: '<테스트 게시글>', body: 'LOOP 운영팀 시작글\n\n본문 <그대로>. 다음 문장.', boardId: 'work-talk',
+  tags: ['재택업무','일정관리'],
 }, { 'X-Loop-Edit-Token': 'a'.repeat(64) });
 assert.equal(created.status, 201);
 const page = await call(detail);
 const html = await page.text();
 assert.ok(html.includes('href="'+origin+detail+'"'));
 assert.ok(html.includes('본문 &lt;그대로&gt;'));
+assert.ok(html.includes('</p><p class="published">다음 문장.'));
+assert.ok(html.includes('<li>#재택업무</li><li>#일정관리</li>'));
 assert.ok(html.includes('data-comment-list'));
 assert.ok(html.includes('data-count="views"'));
 assert.ok(html.includes('type="application/ld+json"'));
@@ -79,4 +88,18 @@ assert.ok(updated.includes('data-count="views">2'));
 const sitemap = await (await call('/live-sitemap.xml')).text();
 assert.ok(sitemap.includes(origin+detail));
 assert.equal((sitemap.match(/<loc>/g) || []).length, 1);
-console.log('Article HTML and canonical URL, sitemap, shared views and reactions, nested comments, editing and ownership verified.');
+
+const sample = '/api/public-samples/work-talk/discussion';
+const samplePage = await call(sample);
+const sampleCookie = { Cookie: samplePage.headers.get('set-cookie').split(';')[0] };
+const sampleState = await samplePage.json();
+assert.equal(sampleState.commentCount, 2);
+assert.equal(sampleState.comments[1].parent, sampleState.comments[0].id);
+const sampleReply = await call(sample, 'POST', { type:'comment', body:'익명 참여', parent:sampleState.comments[0].id }, sampleCookie);
+assert.equal(sampleReply.status, 200);
+assert.equal((await sampleReply.json()).comments.at(-1).author, '익명');
+const secondReader = await (await call(sample,'GET',undefined,visitorB)).json();
+assert.equal(secondReader.comments.at(-1).body,'익명 참여');
+assert.equal(secondReader.comments.at(-1).own,false);
+assert.equal((await call('/api/public-samples/parent-groupbuy/discussion')).status,404);
+console.log('Article paragraphs, hashtags, sitemap and shared anonymous discussion verified.');

@@ -7,7 +7,7 @@ const boardPolicy = {
   'work-content': 'AI·콘텐츠', 'work-reviews': '부업 후기',
 };
 
-export const config = { path: ['/api/public-posts','/api/public-posts/:id','/api/public-posts/:id/discussion','/live-posts','/live-posts/:id','/live-sitemap.xml','/loop-sitemap-index.xml'] };
+export const config = { path: ['/api/public-posts','/api/public-posts/:id','/api/public-posts/:id/discussion','/api/public-samples/:id/discussion','/live-posts','/live-posts/:id','/live-sitemap.xml','/loop-sitemap-index.xml'] };
 export default (request, context) => {
   const production = context.deploy?.context === 'production';
   const name = production ? 'loop-public-posts' : 'loop-preview-posts-'+(context.deploy?.id||'local');

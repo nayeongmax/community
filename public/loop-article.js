@@ -1,213 +1,223 @@
-const article = document.querySelector('[data-post-id]');
-const status = article.querySelector('.loop-feedback');
-const list = article.querySelector('[data-comment-list]');
-const sort = article.querySelector('[data-comment-sort]');
-const endpoint = '/api/public-posts/'+encodeURIComponent(article.dataset.postId)+'/discussion';
-const dateFormat = new Intl.DateTimeFormat('ko-KR', {
-  dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Seoul',
-});
-let discussion;
-let pending = false;
-
-function element(tag, text, className) {
-  const item = document.createElement(tag);
-  if (text) item.textContent = text;
-  if (className) item.className = className;
-  return item;
-}
-
-function button(text, action, className) {
-  const item = element('button', text, className);
-  item.type = 'button';
-  item.addEventListener('click', action);
-  return item;
-}
-
-async function request(action) {
-  const response = await fetch(endpoint, action ? {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(action),
-  } : undefined);
-  if (!response.ok) {
-    const error = await response.json().catch(() => ({}));
-    throw new Error(error.message || '댓글과 반응을 불러오지 못했습니다.');
-  }
-  return response.json();
-}
-
-function drawCounts() {
-  for (const item of article.querySelectorAll('[data-count]')) {
-    item.textContent = discussion[item.dataset.count];
-  }
-  for (const item of article.querySelectorAll('[data-vote]')) {
-    const active = item.dataset.vote === discussion.vote;
-    item.setAttribute('aria-pressed', String(active));
-    if (item.dataset.vote === 'like') item.firstElementChild.textContent = active ? '♥' : '♡';
-  }
-}
-
-async function change(action, after) {
-  if (pending || !discussion) return;
-  pending = true;
-  status.textContent = '';
-  try {
-    discussion = await request(action);
-    drawCounts();
-    after?.();
-  } catch (error) {
-    status.textContent = error.message || '잠시 후 다시 시도해 주세요.';
-  } finally {
-    pending = false;
-  }
-}
-
-function commentForm(options = {}) {
-  const { parent, editing } = options;
-  const form = element('form', '', 'comment-form');
-  const author = element('input');
-  const authorLabel = element('label', '닉네임 (선택)');
-  author.maxLength = 24;
-  author.placeholder = '익명';
-  authorLabel.append(author);
-  if (!editing) form.append(authorLabel);
-  const label = element('label', editing ? '댓글 수정' : parent ? '답글 쓰기' : '댓글 쓰기');
-  const field = element('textarea');
-  field.rows = 2;
-  field.maxLength = 800;
-  field.required = true;
-  field.value = editing?.body || '';
-  label.append(field);
-  const submit = element('button', editing ? '저장' : parent ? '답글 등록' : '댓글 등록', 'primary');
-  submit.type = 'submit';
-  const controls = element('div', '', 'comment-actions');
-  controls.append(submit);
-  if (parent || editing) controls.append(button('취소', () => form.remove(), 'comment-action'));
-  form.append(label, controls);
-  form.addEventListener('submit', event => {
-    event.preventDefault();
-    if (!field.value.trim()) {
-      field.focus();
-      return;
-    }
-    const action = editing
-      ? { type: 'edit', id: editing.id, body: field.value }
-      : { type: 'comment', parent, author: author.value, body: field.value };
-    change(action, () => {
-      field.value = '';
-      drawComments();
-    });
+export function mountDiscussion(article, endpoint, initializeSession = false) {
+  const status = article.querySelector('.loop-feedback');
+  const list = article.querySelector('[data-comment-list]');
+  const sort = article.querySelector('[data-comment-sort]');
+  const dateFormat = new Intl.DateTimeFormat('ko-KR', {
+    dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Seoul',
   });
-  return { form, field };
-}
+  let discussion;
+  let pending = false;
 
-function commentCard(comment) {
-  const card = element('article', '', comment.parent ? 'comment reply' : 'comment');
-  if (comment.deleted) {
-    card.append(element('p', '삭제된 댓글입니다.', 'published'));
+  function element(tag, text, className) {
+    const item = document.createElement(tag);
+    if (text) item.textContent = text;
+    if (className) item.className = className;
+    return item;
+  }
+
+  function button(text, action, className) {
+    const item = element('button', text, className);
+    item.type = 'button';
+    item.addEventListener('click', action);
+    return item;
+  }
+
+  async function request(action) {
+    const response = await fetch(endpoint, action ? {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(action),
+    } : undefined);
+    if (!response.ok) {
+      const error = await response.json().catch(() => ({}));
+      throw new Error(error.message || '댓글과 반응을 불러오지 못했습니다.');
+    }
+    return response.json();
+  }
+
+  function drawCounts() {
+    for (const item of article.querySelectorAll('[data-count]')) {
+      item.textContent = discussion[item.dataset.count];
+    }
+    for (const item of article.querySelectorAll('[data-vote]')) {
+      const active = item.dataset.vote === discussion.vote;
+      item.setAttribute('aria-pressed', String(active));
+      if (item.dataset.vote === 'like') item.firstElementChild.textContent = active ? '♥' : '♡';
+    }
+  }
+
+  async function change(action, after) {
+    if (pending || !discussion) return;
+    pending = true;
+    status.textContent = '';
+    try {
+      discussion = await request(action);
+      drawCounts();
+      after?.();
+    } catch (error) {
+      status.textContent = error.message || '잠시 후 다시 시도해 주세요.';
+    } finally {
+      pending = false;
+    }
+  }
+
+  function commentForm(options = {}) {
+    const { parent, editing } = options;
+    const form = element('form', '', 'comment-form');
+    const author = element('input');
+    const authorLabel = element('label', '닉네임 (선택)');
+    author.maxLength = 24;
+    author.placeholder = '익명';
+    authorLabel.append(author);
+    if (!editing) form.append(authorLabel);
+    const label = element('label', editing ? '댓글 수정' : parent ? '답글 쓰기' : '댓글 쓰기');
+    const field = element('textarea');
+    field.rows = 2;
+    field.maxLength = 800;
+    field.required = true;
+    field.value = editing?.body || '';
+    label.append(field);
+    const submit = element('button', editing ? '저장' : parent ? '답글 등록' : '댓글 등록', 'primary');
+    submit.type = 'submit';
+    const controls = element('div', '', 'comment-actions');
+    controls.append(submit);
+    if (parent || editing) controls.append(button('취소', () => form.remove(), 'comment-action'));
+    form.append(label, controls);
+    form.addEventListener('submit', event => {
+      event.preventDefault();
+      if (!field.value.trim()) {
+        field.focus();
+        return;
+      }
+      const action = editing
+        ? { type: 'edit', id: editing.id, body: field.value }
+        : { type: 'comment', parent, author: author.value, body: field.value };
+      change(action, () => {
+        field.value = '';
+        drawComments();
+      });
+    });
+    return { form, field };
+  }
+
+  function commentCard(comment) {
+    const card = element('article', '', comment.parent ? 'comment reply' : 'comment');
+    if (comment.deleted) {
+      card.append(element('p', '삭제된 댓글입니다.', 'published'));
+      return card;
+    }
+    const head = element('div', '', 'comment-head');
+    const avatar = element('span', Array.from(comment.author)[0], 'avatar');
+    avatar.setAttribute('aria-hidden', 'true');
+    const meta = element('p', '', 'desc');
+    const date = new Date(comment.createdAt);
+    const time = element('time', dateFormat.format(date));
+    time.dateTime = date.toISOString();
+    meta.append(element('strong', comment.author), time);
+    function drawHeart(current) {
+      heart.textContent = (current.hearted ? '♥ ' : '♡ ')+current.hearts;
+      heart.setAttribute('aria-pressed', String(current.hearted));
+      heart.setAttribute('aria-label', '댓글 공감 '+current.hearts);
+    }
+    const heart = button('', () => {
+      const current = discussion.comments.find(item => item.id === comment.id);
+      change({ type: 'heart', id: comment.id, active: !current.hearted }, () => {
+        drawHeart(discussion.comments.find(item => item.id === comment.id));
+        if (sort.value === 'popular') drawComments();
+      });
+    }, 'comment-heart');
+    drawHeart(comment);
+    head.append(avatar, meta, heart);
+    card.append(head, element('p', comment.body, 'published'));
+    const actions = element('div', '', 'comment-actions');
+    if (!comment.parent) actions.append(button('답글', () => openEditor({ parent: comment.id }), 'comment-action'));
+    if (comment.own) {
+      actions.append(
+        button('수정', () => openEditor({ editing: comment }), 'comment-action'),
+        button('삭제', () => {
+          if (confirm('이 댓글을 삭제할까요?')) change({ type: 'delete', id: comment.id }, drawComments);
+        }, 'comment-action danger'),
+      );
+    }
+    if (actions.childElementCount) card.append(actions);
+    function openEditor(options) {
+      card.querySelector('form')?.remove();
+      const editor = commentForm(options);
+      card.append(editor.form);
+      editor.field.focus();
+    }
     return card;
   }
-  const head = element('div', '', 'comment-head');
-  const avatar = element('span', Array.from(comment.author)[0], 'avatar');
-  avatar.setAttribute('aria-hidden', 'true');
-  const meta = element('p', '', 'desc');
-  const date = new Date(comment.createdAt);
-  const time = element('time', dateFormat.format(date));
-  time.dateTime = date.toISOString();
-  meta.append(element('strong', comment.author), time);
-  function drawHeart(current) {
-    heart.textContent = (current.hearted ? '♥ ' : '♡ ')+current.hearts;
-    heart.setAttribute('aria-pressed', String(current.hearted));
-    heart.setAttribute('aria-label', '댓글 공감 '+current.hearts);
+
+  function drawComments() {
+    list.replaceChildren();
+    const roots = [];
+    const replies = new Map();
+    for (const comment of discussion.comments) {
+      if (!comment.parent) roots.push(comment);
+      else {
+        if (!replies.has(comment.parent)) replies.set(comment.parent, []);
+        if (!comment.deleted) replies.get(comment.parent).push(comment);
+      }
+    }
+    if (sort.value === 'newest') roots.sort((a, b) => (b.createdAt || 0)-(a.createdAt || 0));
+    if (sort.value === 'popular') roots.sort((a, b) => (b.hearts || 0)-(a.hearts || 0));
+    for (const root of roots) {
+      const children = replies.get(root.id) || [];
+      if (root.deleted && !children.length) continue;
+      list.append(commentCard(root), ...children.map(commentCard));
+    }
+    if (!list.childElementCount) list.append(element('p', '아직 댓글이 없습니다.', 'comment-empty'));
   }
-  const heart = button('', () => {
-    const current = discussion.comments.find(item => item.id === comment.id);
-    change({ type: 'heart', id: comment.id, active: !current.hearted }, () => {
-      drawHeart(discussion.comments.find(item => item.id === comment.id));
-      if (sort.value === 'popular') drawComments();
+
+  sort.addEventListener('change', () => { if (discussion) drawComments(); });
+  for (const item of article.querySelectorAll('[data-vote]')) {
+    item.addEventListener('click', () => {
+      const vote = item.dataset.vote;
+      change({ type: 'vote', vote: discussion?.vote === vote ? null : vote });
     });
-  }, 'comment-heart');
-  drawHeart(comment);
-  head.append(avatar, meta, heart);
-  card.append(head, element('p', comment.body, 'published'));
-  const actions = element('div', '', 'comment-actions');
-  if (!comment.parent) actions.append(button('답글', () => openEditor({ parent: comment.id }), 'comment-action'));
-  if (comment.own) {
-    actions.append(
-      button('수정', () => openEditor({ editing: comment }), 'comment-action'),
-      button('삭제', () => {
-        if (confirm('이 댓글을 삭제할까요?')) change({ type: 'delete', id: comment.id }, drawComments);
-      }, 'comment-action danger'),
-    );
   }
-  if (actions.childElementCount) card.append(actions);
-  function openEditor(options) {
-    card.querySelector('form')?.remove();
-    const editor = commentForm(options);
-    card.append(editor.form);
-    editor.field.focus();
-  }
-  return card;
-}
-
-function drawComments() {
-  list.replaceChildren();
-  const roots = [];
-  const replies = new Map();
-  for (const comment of discussion.comments) {
-    if (!comment.parent) roots.push(comment);
-    else {
-      if (!replies.has(comment.parent)) replies.set(comment.parent, []);
-      if (!comment.deleted) replies.get(comment.parent).push(comment);
-    }
-  }
-  if (sort.value === 'newest') roots.sort((a, b) => (b.createdAt || 0)-(a.createdAt || 0));
-  if (sort.value === 'popular') roots.sort((a, b) => (b.hearts || 0)-(a.hearts || 0));
-  for (const root of roots) {
-    const children = replies.get(root.id) || [];
-    if (root.deleted && !children.length) continue;
-    list.append(commentCard(root), ...children.map(commentCard));
-  }
-  if (!list.childElementCount) list.append(element('p', '아직 댓글이 없습니다.', 'comment-empty'));
-}
-
-sort.addEventListener('change', () => { if (discussion) drawComments(); });
-for (const item of article.querySelectorAll('[data-vote]')) {
-  item.addEventListener('click', () => {
-    const vote = item.dataset.vote;
-    change({ type: 'vote', vote: discussion?.vote === vote ? null : vote });
-  });
-}
-const copy = article.querySelector('[data-copy-url]');
-copy.addEventListener('click', async () => {
-  try {
-    await navigator.clipboard.writeText(copy.dataset.copyUrl);
-    status.textContent = '게시글 URL을 복사했습니다.';
-  } catch {
-    const field = element('input');
-    field.value = copy.dataset.copyUrl;
-    field.readOnly = true;
-    field.setAttribute('aria-label', '게시글 URL');
-    status.replaceChildren(field);
-    field.select();
-  }
-});
-
-async function load() {
-  const viewKey = 'loop-view:'+article.dataset.postId;
-  let countView = true;
-  try { countView = !sessionStorage.getItem(viewKey); } catch {}
-  if (countView) {
+  const copy = article.querySelector('[data-copy-url]');
+  copy?.addEventListener('click', async () => {
     try {
-      discussion = await request({ type: 'view' });
-      try { sessionStorage.setItem(viewKey, '1'); } catch {}
+      await navigator.clipboard.writeText(copy.dataset.copyUrl);
+      status.textContent = '게시글 URL을 복사했습니다.';
     } catch {
-      discussion = await request();
+      const field = element('input');
+      field.value = copy.dataset.copyUrl;
+      field.readOnly = true;
+      field.setAttribute('aria-label', '게시글 URL');
+      status.replaceChildren(field);
+      field.select();
     }
-  } else discussion = await request();
-  drawCounts();
-  drawComments();
-  article.querySelector('[data-comment-form]').append(commentForm().form);
+  });
+
+  async function load() {
+    const viewKey = 'loop-view:'+endpoint;
+    if (initializeSession) discussion = await request();
+    let countView = true;
+    try { countView = !sessionStorage.getItem(viewKey); } catch {}
+    if (countView) {
+      try {
+        discussion = await request({ type: 'view' });
+        try { sessionStorage.setItem(viewKey, '1'); } catch {}
+      } catch {
+        discussion = await request();
+      }
+    } else if (!discussion) discussion = await request();
+    drawCounts();
+    drawComments();
+    article.querySelector('[data-comment-form]').append(commentForm().form);
+  }
+
+  article.querySelector('[data-jump-comments]')?.addEventListener('click', () => {
+    const heading = article.querySelector('.loop-comments-heading h2');
+    heading.tabIndex = -1;
+    heading.focus({ preventScroll: true });
+    heading.closest('.loop-comments').scrollIntoView({ block: 'start' });
+  });
+  load().catch(error => { status.textContent = error.message; });
 }
 
-load().catch(error => { status.textContent = error.message; });
+const publicArticle = document.querySelector('[data-post-id]');
+if (publicArticle) mountDiscussion(publicArticle, '/api/public-posts/'+encodeURIComponent(publicArticle.dataset.postId)+'/discussion');
