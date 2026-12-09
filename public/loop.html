@@ -177,8 +177,11 @@ async function initLiveMember(){
  try{
   liveMember=await loadLoopMember();loggedIn=Boolean(liveMember.profile);
   if(loggedIn)refreshPublicPosts();
-  if(!el('dialog').open&&!/\/post\//.test(location.hash))render();
- }catch{liveMember={configured:false,profile:null};if(!el('dialog').open&&!/\/post\//.test(location.hash))render();}
+ }catch{liveMember={configured:false,profile:null}}
+ if(location.hash.startsWith('#manage-post/')){
+  el('account').hidden=loggedIn;el('guestMy').hidden=loggedIn;accountViews.sync();return
+ }
+ if(!el('dialog').open&&!/\/post\//.test(location.hash))render();
 }
 function loginPage(view,mode='login'){
  if(livePublishing()){
