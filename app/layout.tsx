@@ -1,7 +1,6 @@
 import type { Metadata } from 'next';
 import { site } from '../lib/site';
 import './globals.css';
-import StorageWarning from '../components/StorageWarning';
 
 const fontFallback = { '--font-noto': '"Noto Sans KR", "Malgun Gothic", "Apple SD Gothic Neo"' } as React.CSSProperties;
 
@@ -27,7 +26,6 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="ko" style={fontFallback}>
       <body className="font-sans">
-        <StorageWarning />
         {children}
       </body>
     </html>

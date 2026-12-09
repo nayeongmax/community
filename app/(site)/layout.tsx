@@ -4,6 +4,7 @@ import { currentUser, isSiteAdmin } from '../../lib/server/session';
 import { logoutAction } from '../../lib/server/actions';
 import { userEmoji } from '../../lib/emoji';
 import SideNav from '../../components/SideNav';
+import StorageWarning from '../../components/StorageWarning';
 
 
 /** 커뮤니티 화면 공통 껍데기 (게임 랜드는 자체 헤더를 써서 이 밖에 있다) */
@@ -11,6 +12,7 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
   const [me, admin] = await Promise.all([currentUser(), isSiteAdmin()]);
   return (
     <div className="min-h-screen flex flex-col">
+        <StorageWarning />
         <header className="bg-white border-b border-hair sticky top-0 z-30">
           <div className="max-w-6xl mx-auto px-4 h-14 flex items-center gap-3">
             <Link href="/community" className="flex items-center gap-2 font-black text-lg shrink-0">
