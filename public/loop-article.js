@@ -52,24 +52,36 @@ export function mountDiscussion(article, endpoint, initializeSession = false) {
     }
   }
 
-  function change(action, after, repeatable = false) {
+  function change(action, after, repeatable = false, feedback = status) {
     if (!repeatable && pending) return;
     if (!repeatable) pending = true;
     actions = actions.then(async () => {
       try {
         await loaded;
         if (!discussion) return;
-        status.textContent = '';
+        feedback.textContent = '';
         discussion = await request(typeof action === 'function' ? action() : action);
         rememberActivity(endpoint);
         drawCounts();
         after?.();
       } catch (error) {
-        status.textContent = error.message || '잠시 후 다시 시도해 주세요.';
+        feedback.textContent = error.message || '잠시 후 다시 시도해 주세요.';
       } finally {
         if (!repeatable) pending = false;
       }
     });
+  }
+
+  function passwordField(existing) {
+    const label = element('label', '댓글 비밀번호');
+    const input = element('input');
+    input.type = 'password';
+    input.autocomplete = existing ? 'current-password' : 'new-password';
+    input.required = true;
+    input.minLength = 4;
+    input.maxLength = 128;
+    label.append(input);
+    return { label, input };
   }
 
   function commentForm(options = {}) {
@@ -81,6 +93,10 @@ export function mountDiscussion(article, endpoint, initializeSession = false) {
     author.placeholder = '익명';
     authorLabel.append(author);
     if (!editing) form.append(authorLabel);
+    const password = (!editing || editing.passwordProtected) ? passwordField(Boolean(editing)) : null;
+    if (password) form.append(password.label);
+    const feedback = element('p', '', 'loop-feedback');
+    feedback.setAttribute('role', 'status');
     const label = element('label', editing ? '댓글 수정' : parent ? '답글 쓰기' : '댓글 쓰기');
     const field = element('textarea');
     field.rows = 2;
@@ -93,7 +109,7 @@ export function mountDiscussion(article, endpoint, initializeSession = false) {
     const controls = element('div', '', 'comment-actions');
     controls.append(submit);
     if (parent || editing) controls.append(button('취소', () => form.remove(), 'comment-action'));
-    form.append(label, controls);
+    form.append(label, controls, feedback);
     form.addEventListener('submit', event => {
       event.preventDefault();
       if (!field.value.trim()) {
@@ -101,12 +117,13 @@ export function mountDiscussion(article, endpoint, initializeSession = false) {
         return;
       }
       const action = editing
-        ? { type: 'edit', id: editing.id, body: field.value }
-        : { type: 'comment', parent, author: author.value, body: field.value };
+        ? { type: 'edit', id: editing.id, body: field.value, password: password?.input.value }
+        : { type: 'comment', parent, author: author.value, body: field.value, password: password.input.value };
       change(action, () => {
         field.value = '';
+        if (password) password.input.value = '';
         drawComments();
-      });
+      }, false, feedback);
     });
     return { form, field };
   }
@@ -141,11 +158,27 @@ export function mountDiscussion(article, endpoint, initializeSession = false) {
     card.append(head, element('p', comment.body, 'published'));
     const actions = element('div', '', 'comment-actions');
     if (!comment.parent) actions.append(button('답글', () => openEditor({ parent: comment.id }), 'comment-action'));
-    if (comment.own) {
+    if (comment.own || comment.passwordProtected) {
       actions.append(
         button('수정', () => openEditor({ editing: comment }), 'comment-action'),
         button('삭제', () => {
-          if (confirm('이 댓글을 삭제할까요?')) change({ type: 'delete', id: comment.id }, drawComments);
+          if (!comment.passwordProtected) {
+            if (confirm('이 댓글을 삭제할까요?')) change({ type: 'delete', id: comment.id }, drawComments);
+            return;
+          }
+          card.querySelector('form')?.remove();
+          const form = element('form', '', 'comment-form');
+          const {label,input} = passwordField(true);
+          const submit = element('button', '삭제 확인', 'primary');
+          const feedback = element('p', '', 'loop-feedback');
+          feedback.setAttribute('role', 'status');
+          form.append(label, submit, button('취소', () => form.remove(), 'comment-action'), feedback);
+          form.onsubmit = event => {
+            event.preventDefault();
+            change({ type: 'delete', id: comment.id, password: input.value }, drawComments, false, feedback);
+          };
+          card.append(form);
+          input.focus();
         }, 'comment-action danger'),
       );
     }

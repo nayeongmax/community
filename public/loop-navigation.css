@@ -1,0 +1,39 @@
+:root{--loop-nav-ink:#1c2940;--loop-nav-blue:#1b55b4;--loop-nav-line:#dbe5f2}
+.loop-site-header{background:#fff;border-bottom:1px solid var(--loop-nav-line)}
+.loop-site-header>.loop-site-header-inner{width:min(1060px,calc(100% - 32px));margin:auto;min-height:66px;display:flex;gap:clamp(12px,2.2vw,24px);align-items:center;padding:0}
+.loop-site-header :is(a,button){text-decoration:none}
+.loop-header-brand{display:inline-flex;align-items:center;gap:8px;font-weight:850;letter-spacing:-.045em;color:var(--loop-nav-blue);font-size:1.55rem;white-space:nowrap}
+.loop-header-brand-icon{display:grid;place-items:center;background:var(--loop-nav-blue);color:#fff;border-radius:9px;width:34px;height:34px;font-size:1.53rem;line-height:1}
+.loop-header-categories,.loop-header-actions{display:flex;align-items:center;gap:6px}
+.loop-header-categories{align-self:stretch}
+.loop-header-categories a,.loop-header-actions .loop-header-link{display:inline-flex;align-items:center;white-space:nowrap;padding:7px 11px;border-radius:8px;font-size:.875rem;font-weight:650;color:var(--loop-nav-ink)}
+.loop-header-categories a:hover,.loop-header-categories a[aria-current],.loop-header-actions .loop-header-link:hover{background:#edf4ff;color:var(--loop-nav-blue)}
+.loop-header-actions{margin-left:auto}
+.loop-header-actions .loop-header-admin,.loop-header-actions .loop-header-operator{background:#172942;color:#fff;border-color:#172942}
+.loop-header-actions [hidden],.loop-header-categories [hidden]{display:none!important}
+.loop-board-subnav{display:flex;gap:4px 8px;flex-wrap:wrap;margin:0 0 18px;padding:7px 10px;border:1px solid var(--loop-nav-line);border-radius:11px;background:#fff}
+.loop-board-subnav a{display:block;padding:5px 10px;border-radius:7px;font-size:.875rem;white-space:nowrap}
+.loop-board-subnav a[aria-current]{background:#eaf2ff;font-weight:750;color:var(--loop-nav-blue)}
+.loop-notice-strip{display:flex;align-items:center;flex-wrap:wrap;gap:10px;padding:11px 14px;margin:0 0 15px;background:#1d314f;color:#fff;border-radius:12px}
+.loop-notice-strip .loop-notice-label{font-size:.75rem;letter-spacing:.01em;font-weight:750;padding:4px 8px;background:#dceaff;color:#183d79;border-radius:5px;flex:none}
+.loop-notice-title{flex:1;min-width:120px;color:#fff;font-size:.93rem;font-weight:730;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.loop-notice-title:hover{color:#dceaff}
+.loop-notice-strip .loop-notice-all{color:#fff;font-size:.79rem;font-weight:650;white-space:nowrap;padding:5px 8px;border-radius:6px;background:#ffffff1f}
+.loop-notice-strip .managed-row{border:0;gap:6px}
+.loop-notice-strip .manage-x{background:transparent;color:#fff;border-color:#ffffff48}
+.loop-page-nav{display:flex;align-items:center;justify-content:center;gap:5px;flex-wrap:wrap;margin:20px 0 3px;padding-top:14px;border-top:1px solid var(--loop-nav-line)}
+.loop-page-nav a,.loop-page-nav span[aria-current]{display:grid;place-items:center;border:1px solid var(--loop-nav-line);border-radius:7px;min-width:35px;min-height:34px;padding:3px 7px;font-size:.85rem}
+.loop-page-nav span[aria-current]{background:var(--loop-nav-blue);border-color:var(--loop-nav-blue);color:white;font-weight:730}
+.loop-board-shell #adSlots{margin-top:18px}
+.loop-board-shell .board-list{border-color:var(--loop-nav-line);border-radius:14px;padding:clamp(14px,2.5vw,22px)}
+.comment-form input[type=password]{max-width:255px}
+@media(max-width:560px){
+ .loop-site-header>.loop-site-header-inner{flex-wrap:wrap;gap:6px 9px;padding:8px 0 5px;min-height:0}
+ .loop-header-categories{order:3;width:100%}
+ .loop-header-actions .loop-header-link,.loop-header-categories a{padding:5px 7px;font-size:.8rem}
+ .loop-notice-strip{gap:6px;padding:9px}
+ .loop-notice-title{min-width:80px}
+}
+.loop-header-account a.loop-header-profile{width:auto;min-width:0;display:inline-flex;gap:5px;padding:7px 10px;border-radius:8px;background:#edf4ff;border-color:#edf4ff;font:650 .85rem/1.3 system-ui,sans-serif;white-space:nowrap}
+.loop-header-account a.loop-header-profile :is(svg,.loop-avatar-photo){width:16px;height:16px}
+@media(max-width:430px){.loop-header-account a.loop-header-profile{padding:5px 7px;font-size:.78rem}}

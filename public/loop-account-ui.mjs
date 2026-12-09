@@ -101,7 +101,7 @@ export function createAccountViews({ header, getLocal, getClaims, getProfile, sa
     const photo = loggedIn() ? getProfile().photo : '';
     if (headerPhoto!==photo) {
       headerPhoto = photo;
-      profile.replaceChildren(avatar(photo));
+      profile.replaceChildren(avatar(photo),node('span','마이페이지'));
     }
     const count = unread(notifications());
     badge.textContent = count>99?'99+':String(count);

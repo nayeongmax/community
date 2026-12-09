@@ -8,39 +8,42 @@ export async function operatorRequest(path, method = 'GET', data) {
 }
 
 const bannersPath = '/api/loop-post-banners';
-let chosenBanner;
+let bannerRequest;
+let displayed = { route:'', id:'' };
+const lastBannerKey = 'loop-post-banner-last';
+
+function loadPostBanners() {
+  bannerRequest ??= operatorRequest(bannersPath).finally(()=>{bannerRequest=undefined;});
+  return bannerRequest;
+}
 
 export async function mountPostBanner(slot) {
-  if (!slot || location.protocol !== 'https:') return;
+  if (!slot || !['https:','http:'].includes(location.protocol)) return;
   try {
-    chosenBanner ??= operatorRequest(bannersPath).then(({banners})=>{
-      if (!banners.length) return;
-      let previous;
-      try { previous=sessionStorage.getItem('loop-post-banner-last'); } catch {}
-      const index=banners.findIndex(banner=>banner.id===previous);
-      const selected=banners[index<0?Math.floor(Math.random()*banners.length):(index+1)%banners.length];
-      try { sessionStorage.setItem('loop-post-banner-last',selected.id); } catch {}
-      return selected;
-    }).catch(()=>null);
-    const banner=await chosenBanner;
-    if (!banner) return;
-    const target=document.createElement(banner.link?'a':'div');
-    if (banner.link) {
-      target.href=banner.link;
-      target.target='_blank';
-      target.rel='sponsored noopener noreferrer';
+    const {banners}=await loadPostBanners();
+    if (!banners.length) { slot.replaceChildren(); slot.hidden=true; return; }
+    const route=location.href;
+    let previous;
+    try { previous=sessionStorage.getItem(lastBannerKey); } catch {}
+    const current=displayed.route===route?banners.findIndex(banner=>banner.id===displayed.id):-1;
+    const prior=banners.findIndex(banner=>banner.id===previous);
+    const start=current>=0?current:prior>=0?(prior+1)%banners.length:Math.floor(Math.random()*banners.length);
+    function display(offset){
+      if(offset>=banners.length){slot.hidden=true;return;}
+      const banner=banners[(start+offset)%banners.length];
+      displayed={route,id:banner.id};
+      try { sessionStorage.setItem(lastBannerKey,banner.id); } catch {}
+      const target=document.createElement(banner.link?'a':'div');
+      if(banner.link){target.href=banner.link;target.target='_blank';target.rel='sponsored noopener noreferrer';}
+      const label=document.createElement('span'),image=document.createElement('img');
+      label.textContent='광고';image.alt=banner.title;image.width=1200;image.height=320;
+      image.addEventListener('error',()=>display(offset+1),{once:true});
+      image.src=banner.imagePath;
+      target.append(image,label);
+      slot.replaceChildren(target);
+      slot.hidden=false;
     }
-    const label=document.createElement('span'), image=document.createElement('img');
-    label.textContent='광고';
-    image.alt=banner.title;
-    image.width=1200;
-    image.height=320;
-    image.loading='lazy';
-    image.src=banner.imagePath;
-    image.addEventListener('error',()=>{slot.hidden=true;},{once:true});
-    target.append(image,label);
-    slot.replaceChildren(target);
-    slot.hidden=false;
+    display(0);
   } catch {}
 }
 
@@ -72,6 +75,7 @@ export function managePostBanners({node,button}) {
   const editor=node('div');
   panel.append(node('h2','게시글 하단 배너'),node('p','한 건씩 노출 · 새로고침마다 교체 · 권장 1200 × 320px','sub'),status,listing,editor);
   let banners=[];
+  const formatDate=new Intl.DateTimeFormat('ko-KR',{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
   function draw(current=null) {
     listing.replaceChildren();
     for(const banner of banners){
@@ -79,7 +83,8 @@ export function managePostBanners({node,button}) {
       image.src=banner.imagePath+'?manage=1';image.alt='';
       const now=Date.now();
       const valid=(!banner.start||banner.start<=now)&&(!banner.end||banner.end>now);
-      card.append(image,heading,node('span',valid?'노출 중':banner.start>now?'노출 예정':'노출 종료','sub'),button('편집',()=>draw(banner)));
+      const schedule=[banner.start?'시작 '+formatDate.format(banner.start):'',banner.end?'종료 '+formatDate.format(banner.end):'종료일 없음'].filter(Boolean).join(' · ');
+      card.append(image,heading,node('span',valid?'노출 중':banner.start>now?'노출 예정':'노출 종료','sub'),button('편집',()=>draw(banner)),node('span',schedule,'sub loop-banner-schedule'));
       listing.append(card);
     }
     if(!banners.length)listing.append(node('p','등록된 배너가 없습니다.','sub'));

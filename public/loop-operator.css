@@ -15,3 +15,4 @@
 .loop-admin-actions{display:flex;flex-wrap:wrap;gap:8px}
 .loop-header-operator{white-space:nowrap;margin-left:auto}
 @media(max-width:540px){.loop-admin-banner-editor{grid-template-columns:minmax(0,1fr)}}
+.loop-admin-banner-card .loop-banner-schedule{grid-column:1/-1;font-size:.78rem}
