@@ -36,3 +36,10 @@
 .loop-header-account a.loop-header-profile{width:auto;min-width:0;display:inline-flex;gap:5px;padding:7px 10px;border-radius:8px;background:#edf4ff;border-color:#edf4ff;font:650 .85rem/1.3 system-ui,sans-serif;white-space:nowrap}
 .loop-header-account a.loop-header-profile :is(svg,.loop-avatar-photo){width:16px;height:16px}
 @media(max-width:430px){.loop-header-account a.loop-header-profile{padding:5px 7px;font-size:.78rem}}
+.loop-post-moderation{display:flex;flex:0 0 auto;align-items:center;justify-content:end;gap:5px;flex-wrap:wrap}
+.loop-post-moderation button{border-radius:6px;padding:3px 6px;font-size:.75rem;white-space:nowrap}
+.loop-post-moderation-feedback{font-size:.72rem;color:#993d3d}
+.loop-post-moderation-feedback:empty{display:none}
+.board-gallery-card .loop-post-moderation{margin-top:5px}
+.managed-tag{white-space:nowrap}
+.loop-notice-strip .loop-post-moderation button{background:#fff;border-color:#fff;color:#223750}.loop-notice-strip .loop-post-moderation .danger{color:#9f3545}.loop-notice-strip .loop-post-moderation-feedback{color:#ffe0e7}

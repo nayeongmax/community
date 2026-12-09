@@ -233,3 +233,19 @@ assert.match((await (await adminCall(detail)).text()),/data-loop-post-banner[\s\
 const logoutResult=await adminCall(sessionPath,'DELETE',undefined,operatorHeaders);
 assert.match(logoutResult.headers.get('set-cookie'),/Max-Age=0/);
 console.log('Operator access, moderation, notice publishing, homepage listing and scheduled post banners verified.');
+
+const sampleManagement='/api/public-samples/work-talk';
+const sampleDiscussion=sampleManagement+'/discussion';
+assert.equal((await adminCall(sampleManagement+'?status=hidden','PATCH')).status,403);
+assert.equal((await adminCall(sampleManagement+'?status=hidden','PATCH',undefined,{...operatorHeaders,Origin:'https://other.example'})).status,403);
+assert.equal((await adminCall(sampleManagement+'?status=hidden','PATCH',undefined,operatorHeaders)).status,200);
+assert.equal((await adminCall(sampleDiscussion)).status,404);
+assert.equal((await adminCall(sampleDiscussion,'GET',undefined,operatorHeaders)).status,200);
+assert.equal((await (await adminCall('/api/public-posts')).json()).sampleStatuses['work-talk'],'hidden');
+assert.equal((await adminCall(sampleManagement+'?status=public','PATCH',undefined,operatorHeaders)).status,200);
+assert.equal((await adminCall(sampleDiscussion)).status,200);
+assert.equal((await adminCall(sampleManagement+'?status=deleted','PATCH',undefined,operatorHeaders)).status,200);
+assert.equal((await adminCall(sampleDiscussion,'GET',undefined,operatorHeaders)).status,404);
+assert.equal((await (await adminCall('/api/public-posts')).json()).sampleStatuses['work-talk'],'deleted');
+assert.equal((await adminCall('/api/public-samples/parent-groupbuy?status=hidden','PATCH',undefined,operatorHeaders)).status,200);
+console.log('Built-in posts can be hidden, restored and deleted by site operators.');
