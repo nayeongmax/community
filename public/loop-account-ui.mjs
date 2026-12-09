@@ -145,7 +145,7 @@ export function createAccountViews({ header, getLocal, getClaims, getProfile, sa
 
   function redraw() {
     updateHeader();
-    if (!active?.view.isConnected||!loggedIn()||location.hash!==active.route||active.route==='#my/profile') return;
+    if (!active?.view.isConnected||!loggedIn()||location.hash!==active.route||active.editingName||active.choosingPhoto) return;
     active.loading = false;
     draw(active.view,active.route);
   }
@@ -218,17 +218,12 @@ export function createAccountViews({ header, getLocal, getClaims, getProfile, sa
   function drawProfile(view) {
     const page = panel(view,'마이페이지',['홈','#']);
     const local = getLocal();
-    const details = getProfile();
     const lists = {
       posts:ordered(local.posts),
       comments:ordered([...local.comments,...entries.flatMap(entry=>entry.comments.map(item=>({...item,title:entry.title,href:entry.href})))]),
       likes:ordered([...local.likes,...entries.flatMap(entry=>entry.likes.map(item=>({...item,title:entry.title,href:entry.href})))]),
     };
-    const overview = node('div','','loop-profile-overview');
-    const label = node('div','','loop-notification-summary');
-    label.append(node('strong',details.nickname),node('span','이 브라우저의 활동'));
-    overview.append(avatar(details.photo),label,link('프로필 편집','#my/profile','loop-account-link loop-profile-edit-link'),link('알림','#notifications','loop-account-link'),button('로그아웃',logout,'loop-account-link'));
-    page.append(overview);
+    page.append(profileCard());
     const filters = node('div','','loop-account-filters');
     filters.setAttribute('aria-label','내 활동');
     for (const [id,title] of [['posts','작성 글'],['comments','댓글·답글'],['likes','공감']]) {
@@ -252,81 +247,124 @@ export function createAccountViews({ header, getLocal, getClaims, getProfile, sa
     page.append(list);
   }
 
-  function drawProfileEdit(view) {
-    const page = panel(view,'프로필 편집',['마이페이지','#my']);
-    const form = node('form','','loop-profile-form');
-    const details = getProfile();
-    let photo = details.photo;
-    let selecting = 0;
-    const preview = node('div','','loop-profile-preview');
-    const photoLabel = node('label','프로필 사진');
+  function profileCard() {
+    const overview = node('div','','loop-profile-overview');
+    const state = active;
+    const photoControl = node('label','','loop-profile-avatar-control');
+    const photoPreview = node('span','','loop-profile-avatar-preview');
     const picker = node('input');
     picker.type = 'file';
     picker.accept = 'image/jpeg,image/png,image/webp';
-    photoLabel.append(picker);
+    picker.setAttribute('aria-label','프로필 사진 변경');
+    const camera = node('span','','loop-profile-camera');
+    camera.setAttribute('aria-hidden','true');
+    photoControl.append(photoPreview,picker,camera);
+
+    const content = node('div','','loop-profile-identity');
+    const nameRow = node('div','','loop-profile-name-row');
+    const name = node('strong','','loop-profile-name');
+    const pencil = button('',()=>showNameEditor(true),'loop-profile-pencil');
+    pencil.setAttribute('aria-label','닉네임 수정');
+    pencil.title = '닉네임 수정';
+    nameRow.append(name,pencil);
+
+    const form = node('form','','loop-profile-inline-form');
+    const field = node('input');
+    field.type = 'text';
+    field.autocomplete = 'nickname';
+    field.required = true;
+    field.minLength = 2;
+    field.maxLength = 24;
+    field.setAttribute('aria-label','새 닉네임');
+    const save = node('button','저장','loop-profile-save');
+    save.type = 'submit';
+    form.append(field,save,button('취소',()=>showNameEditor(false),'loop-profile-cancel'));
+    form.hidden = true;
+    const meta = node('div','','loop-profile-meta');
+    const reset = button('기본 사진으로',()=>savePhoto(''),'loop-profile-reset');
+    meta.append(node('span','이 브라우저의 활동'),reset);
     const status = node('p','','loop-profile-status');
     status.setAttribute('role','status');
-    const save = node('button','변경사항 저장','loop-account-primary');
-    save.type = 'submit';
-    const remove = button('기본 이미지로 변경',()=>{
-      selecting++;
-      save.disabled = false;
-      photo = '';
-      picker.value = '';
-      status.textContent = '';
-      drawPreview();
-    },'loop-account-link');
-    function drawPreview(){
-      preview.replaceChildren(avatar(photo));
-      remove.hidden = !photo;
-    }
-    drawPreview();
-    picker.addEventListener('change',async ()=>{
-      const file = picker.files[0];
-      if (!file) return;
-      const current = ++selecting;
-      save.disabled = true;
-      status.textContent = '';
-      try {
-        const prepared = await preparePhoto(file);
-        if (current!==selecting) return;
-        photo = prepared;
-        drawPreview();
-      } catch (error) {
-        if (current===selecting) {status.textContent=error.message;picker.value='';}
-      } finally { if (current===selecting) save.disabled=false; }
-    });
-    const nickname = node('input');
-    nickname.type = 'text';
-    nickname.autocomplete = 'nickname';
-    nickname.minLength = 2;
-    nickname.maxLength = 24;
-    nickname.required = true;
-    nickname.value = details.nickname;
-    const nicknameLabel = node('label','닉네임');
-    nicknameLabel.append(nickname);
-    const tools = node('div','','loop-profile-photo');
-    const inputs = node('div');
-    inputs.append(photoLabel,node('p','JPG, PNG, WebP · 최대 5MB','loop-profile-hint'),remove);
-    tools.append(preview,inputs);
+    content.append(nameRow,form,meta,status);
     const actions = node('div','','loop-profile-actions');
-    actions.append(save,link('취소','#my','loop-account-link'));
-    form.append(tools,nicknameLabel,status,actions);
+    actions.append(link('알림','#notifications','loop-account-link'),button('로그아웃',logout,'loop-account-link'));
+    overview.append(photoControl,content,actions);
+
+    function displayProfile() {
+      const profile = getProfile();
+      name.textContent = profile.nickname;
+      photoPreview.replaceChildren(avatar(profile.photo));
+      reset.hidden = !profile.photo;
+      updateHeader();
+    }
+
+    function feedback(text,isError=false) {
+      status.textContent = text;
+      status.classList.toggle('error',isError);
+    }
+
+    function showNameEditor(editing) {
+      state.editingName = editing;
+      nameRow.hidden = editing;
+      form.hidden = !editing;
+      feedback('');
+      if (editing) {
+        field.value = getProfile().nickname;
+        field.focus();
+        field.select();
+      } else pencil.focus();
+    }
+
     form.addEventListener('submit',event=>{
       event.preventDefault();
-      if (save.disabled || !loggedIn()) return;
       try {
-        saveProfile({nickname:nickname.value,photo});
-        updateHeader();
-        location.hash = '#my';
-      } catch (error) {status.textContent=error.message;}
+        saveProfile({...getProfile(),nickname:field.value});
+        displayProfile();
+        showNameEditor(false);
+        feedback('닉네임을 저장했어요.');
+      } catch(error) { feedback(error.message,true); }
     });
-    page.append(form);
+    form.addEventListener('keydown',event=>{
+      if (event.key==='Escape') {
+        event.preventDefault();
+        showNameEditor(false);
+      }
+    });
+
+    function savePhoto(photo) {
+      if (!overview.isConnected||!loggedIn()) return;
+      try {
+        saveProfile({...getProfile(),photo});
+        displayProfile();
+        feedback(photo?'프로필 사진을 저장했어요.':'기본 사진으로 바꿨어요.');
+      } catch(error) { feedback(error.message,true); }
+    }
+
+    picker.addEventListener('click',()=>{ state.choosingPhoto=true; });
+    picker.addEventListener('cancel',()=>{ state.choosingPhoto=false; });
+    picker.addEventListener('change',async ()=>{
+      const file = picker.files[0];
+      if (!file) { state.choosingPhoto=false;return; }
+      picker.disabled = true;
+      reset.disabled = true;
+      photoControl.setAttribute('aria-busy','true');
+      feedback('사진을 불러오는 중이에요.');
+      try { savePhoto(await preparePhoto(file)); }
+      catch(error) { if (overview.isConnected) feedback(error.message,true); }
+      finally {
+        picker.value = '';
+        picker.disabled = false;
+        reset.disabled = false;
+        state.choosingPhoto = false;
+        photoControl.removeAttribute('aria-busy');
+      }
+    });
+    displayProfile();
+    return overview;
   }
 
   function draw(view, route) {
     if (route==='#notifications') drawNotifications(view);
-    else if (route==='#my/profile') drawProfileEdit(view);
     else drawProfile(view);
   }
 

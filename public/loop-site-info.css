@@ -1,23 +1,30 @@
+.loop-board-shell, .loop-public, .loop-info-shell {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+.loop-board-shell > main.wrap { margin-block: 0; padding-bottom: 30px; }
 .loop-site-footer {
-  margin: 34px 0 0;
-  padding: 20px 0 23px;
+  margin: auto 0 0;
+  padding: 19px 0 20px;
   border-top: 1px solid #dce6f3;
   color: #52637b;
   background: #edf3fb;
   font-size: 13px;
+  text-align: center;
 }
 .loop-footer-inner { width: min(1060px, calc(100% - 32px)); margin-inline: auto; }
-.loop-site-footer nav, .loop-footer-bottom, .loop-footer-tools, .loop-footer-operator { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; }
+.loop-site-footer nav, .loop-footer-bottom, .loop-footer-operator { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 15px; }
 .loop-site-footer a { color: #334d6b; text-decoration: none; }
 .loop-site-footer nav .loop-privacy-link { color: #173052; font-weight: 750; }
 .loop-site-footer a:hover { color: #2058bf; text-decoration: underline; }
-.loop-footer-bottom { justify-content: space-between; padding-top: 13px; }
-.loop-footer-tools { gap: 8px 13px; }
-.loop-site-footer button { font-size: inherit; }
-.loop-info-shell { min-height: 100vh; color: #172746; background: #f5f8fd; }
+.loop-footer-bottom { padding-top: 11px; }
+.loop-site-footer button { color: inherit; font-size: 12px; }
+.loop-info-shell { color: #172746; background: #f5f8fd; }
 .loop-info-nav { padding: 14px 0; border-bottom: 1px solid #dce6f3; background: white; }
 .loop-info-nav a { font-weight: 800; color: #2058bf; text-decoration: none; }
-.loop-info-main { width: min(800px,calc(100% - 32px)); margin: 20px auto 0; padding: clamp(18px,4vw,36px); border: 1px solid #dce6f3; border-radius: 14px; background: #fff; }
+.loop-info-main { width: min(800px,calc(100% - 32px)); margin: 20px auto 30px; padding: clamp(18px,4vw,36px); border: 1px solid #dce6f3; border-radius: 14px; background: #fff; }
 .loop-info-main h1 { margin: 0 0 14px; font-size: clamp(25px,5vw,34px); font-weight: 800; }
 .loop-info-main h2 { margin: 24px 0 7px; font-size: 17px; font-weight: 750; scroll-margin-top: 16px; }
 .loop-info-main p, .loop-info-main li { line-height: 1.7; }
