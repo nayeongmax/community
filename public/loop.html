@@ -986,7 +986,8 @@ async function persistProfile(changes){
 const accountViews=createAccountViews({header:el('accountTools'),getLocal:localAccountActivity,getClaims:activityClaims,getProfile:currentProfile,saveProfile:persistProfile,loggedIn:()=>loggedIn,online:livePublishing,logout});
 function render(){if(playingUrl){URL.revokeObjectURL(playingUrl);playingUrl=undefined}renderBanners();el('account').hidden=loggedIn;el('guestMy').hidden=loggedIn;accountViews.sync();syncHeaderCategories();el('adAdmin').hidden=!operatorMode();const view=el('view');view.replaceChildren();if(editGrant!==location.hash)editGrant=null;
  if(location.hash==='#my/profile')history.replaceState(null,'','#my');
- const accountPage=['#my','#notifications'].includes(location.hash);el('adSlots').hidden=accountPage||writing();document.title=writing()?'글쓰기 · LOOP':'루프 (LOOP)';
+ const composing=writing(),accountPage=['#my','#notifications'].includes(location.hash);
+ document.body.classList.toggle('is-composing',composing);el('adSlots').hidden=accountPage||composing;document.title=composing?'글쓰기 · LOOP':'루프 (LOOP)';
  if(accountPage){if(livePublishing()&&liveMember.configured===null)view.append(node('p','로그인 상태를 확인하는 중입니다.','panel'));else if(loggedIn)accountViews.open(view,location.hash);else login(location.hash);return}
  if(location.hash==='#operator-login'){if(operatorMode())renderBannerAdmin(view);else renderOperatorLogin(view);return}
  if(routeWrite(view)||routePost(view))return;lastViewed='';const cafe=selected();if(location.hash==='#banner-admin'){renderBannerAdmin(view);return}if(['#login','#signup','#lookup','#recover','#reset-password'].includes(location.hash)){loginPage(view,location.hash.slice(1));return}if(cafe)renderCafe(view,cafe);else if(boardPathId(location.pathname)&&!location.hash&&!currentSection())view.append(node('p','게시판을 찾을 수 없습니다.','panel'));else renderDirectory(view)}
