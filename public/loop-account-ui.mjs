@@ -1,3 +1,5 @@
+import { preparePhoto } from '/loop-profile.mjs';
+
 const targetKey = 'loop-activity-targets-v1';
 const readKey = 'loop-notifications-read-v1';
 const endpoint = '/api/loop-activity';
@@ -62,7 +64,7 @@ function ordered(items) {
   return items.sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
 }
 
-export function createAccountViews({ header, getLocal, getClaims, loggedIn, online, logout }) {
+export function createAccountViews({ header, getLocal, getClaims, getProfile, saveProfile, loggedIn, online, logout }) {
   let notificationFilter = 'all';
   let activityFilter = 'posts';
   let entries = [];
@@ -83,11 +85,24 @@ export function createAccountViews({ header, getLocal, getClaims, loggedIn, onli
   bell.append(icon('bell'),badge);
   const profile = link('','#my','loop-header-profile');
   profile.setAttribute('aria-label','마이페이지');
-  profile.append(icon('profile'));
   header.append(bell,profile);
+  let headerPhoto;
+
+  function avatar(photo) {
+    if (!photo) return icon('profile');
+    const image = node('img','','loop-avatar-photo');
+    image.alt = '';
+    image.src = photo;
+    return image;
+  }
 
   function updateHeader() {
     header.hidden = !loggedIn();
+    const photo = loggedIn() ? getProfile().photo : '';
+    if (headerPhoto!==photo) {
+      headerPhoto = photo;
+      profile.replaceChildren(avatar(photo));
+    }
     const count = unread(notifications());
     badge.textContent = count>99?'99+':String(count);
     badge.hidden = !count;
@@ -130,7 +145,7 @@ export function createAccountViews({ header, getLocal, getClaims, loggedIn, onli
 
   function redraw() {
     updateHeader();
-    if (!active?.view.isConnected||!loggedIn()||location.hash!==active.route) return;
+    if (!active?.view.isConnected||!loggedIn()||location.hash!==active.route||active.route==='#my/profile') return;
     active.loading = false;
     draw(active.view,active.route);
   }
@@ -203,6 +218,7 @@ export function createAccountViews({ header, getLocal, getClaims, loggedIn, onli
   function drawProfile(view) {
     const page = panel(view,'마이페이지',['홈','#']);
     const local = getLocal();
+    const details = getProfile();
     const lists = {
       posts:ordered(local.posts),
       comments:ordered([...local.comments,...entries.flatMap(entry=>entry.comments.map(item=>({...item,title:entry.title,href:entry.href})))]),
@@ -210,8 +226,8 @@ export function createAccountViews({ header, getLocal, getClaims, loggedIn, onli
     };
     const overview = node('div','','loop-profile-overview');
     const label = node('div','','loop-notification-summary');
-    label.append(node('strong',local.nickname||'체험 회원'),node('span','이 브라우저의 활동'));
-    overview.append(icon('profile'),label,link('알림','#notifications','loop-account-link'),button('로그아웃',logout,'loop-account-link'));
+    label.append(node('strong',details.nickname),node('span','이 브라우저의 활동'));
+    overview.append(avatar(details.photo),label,link('프로필 편집','#my/profile','loop-account-link loop-profile-edit-link'),link('알림','#notifications','loop-account-link'),button('로그아웃',logout,'loop-account-link'));
     page.append(overview);
     const filters = node('div','','loop-account-filters');
     filters.setAttribute('aria-label','내 활동');
@@ -236,8 +252,81 @@ export function createAccountViews({ header, getLocal, getClaims, loggedIn, onli
     page.append(list);
   }
 
+  function drawProfileEdit(view) {
+    const page = panel(view,'프로필 편집',['마이페이지','#my']);
+    const form = node('form','','loop-profile-form');
+    const details = getProfile();
+    let photo = details.photo;
+    let selecting = 0;
+    const preview = node('div','','loop-profile-preview');
+    const photoLabel = node('label','프로필 사진');
+    const picker = node('input');
+    picker.type = 'file';
+    picker.accept = 'image/jpeg,image/png,image/webp';
+    photoLabel.append(picker);
+    const status = node('p','','loop-profile-status');
+    status.setAttribute('role','status');
+    const save = node('button','변경사항 저장','loop-account-primary');
+    save.type = 'submit';
+    const remove = button('기본 이미지로 변경',()=>{
+      selecting++;
+      save.disabled = false;
+      photo = '';
+      picker.value = '';
+      status.textContent = '';
+      drawPreview();
+    },'loop-account-link');
+    function drawPreview(){
+      preview.replaceChildren(avatar(photo));
+      remove.hidden = !photo;
+    }
+    drawPreview();
+    picker.addEventListener('change',async ()=>{
+      const file = picker.files[0];
+      if (!file) return;
+      const current = ++selecting;
+      save.disabled = true;
+      status.textContent = '';
+      try {
+        const prepared = await preparePhoto(file);
+        if (current!==selecting) return;
+        photo = prepared;
+        drawPreview();
+      } catch (error) {
+        if (current===selecting) {status.textContent=error.message;picker.value='';}
+      } finally { if (current===selecting) save.disabled=false; }
+    });
+    const nickname = node('input');
+    nickname.type = 'text';
+    nickname.autocomplete = 'nickname';
+    nickname.minLength = 2;
+    nickname.maxLength = 24;
+    nickname.required = true;
+    nickname.value = details.nickname;
+    const nicknameLabel = node('label','닉네임');
+    nicknameLabel.append(nickname);
+    const tools = node('div','','loop-profile-photo');
+    const inputs = node('div');
+    inputs.append(photoLabel,node('p','JPG, PNG, WebP · 최대 5MB','loop-profile-hint'),remove);
+    tools.append(preview,inputs);
+    const actions = node('div','','loop-profile-actions');
+    actions.append(save,link('취소','#my','loop-account-link'));
+    form.append(tools,nicknameLabel,status,actions);
+    form.addEventListener('submit',event=>{
+      event.preventDefault();
+      if (save.disabled || !loggedIn()) return;
+      try {
+        saveProfile({nickname:nickname.value,photo});
+        updateHeader();
+        location.hash = '#my';
+      } catch (error) {status.textContent=error.message;}
+    });
+    page.append(form);
+  }
+
   function draw(view, route) {
     if (route==='#notifications') drawNotifications(view);
+    else if (route==='#my/profile') drawProfileEdit(view);
     else drawProfile(view);
   }
 

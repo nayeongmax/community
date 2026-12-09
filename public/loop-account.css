@@ -17,6 +17,8 @@
   text-decoration: none;
 }
 .loop-header-account .loop-header-profile { border-color: #d2e8ff; background: #d2e8ff; color: #2461a4; }
+.loop-avatar-photo { display: block; flex: none; width: 40px; height: 40px; border-radius: 50%; object-fit: cover; }
+.loop-header-profile .loop-avatar-photo { width: 100%; height: 100%; }
 .loop-header-account a:hover { border-color: #86addc; }
 .loop-header-account a[aria-current="page"] { border-color: #6f9cd0; }
 .loop-header-badge {
@@ -83,8 +85,23 @@
 .loop-account-row > time { flex: none; }
 .loop-unread-dot { width: 7px; height: 7px; flex: none; border-radius: 50%; background: #1765c3; }
 .loop-account-empty { margin: 0 0 12px; padding: 18px 15px; border: 1px solid #e0e8f1; border-radius: 12px; background: #fff; color: #52647b; font-size: 14px; }
+.loop-profile-form { display: grid; gap: 18px; padding: clamp(17px,4vw,24px); border: 1px solid #dbe4ef; border-radius: 14px; background: #fff; }
+.loop-profile-photo { display: flex; align-items: center; flex-wrap: wrap; gap: 14px; }
+.loop-profile-preview { width: 68px; height: 68px; }
+.loop-profile-preview .loop-avatar-photo { width: 100%; height: 100%; }
+.loop-profile-preview .loop-account-icon { width: 68px; height: 68px; }
+.loop-profile-preview .loop-account-icon.profile::before { top: 22px; width: 10px; height: 10px; }
+.loop-profile-preview .loop-account-icon.profile::after { bottom: 22px; width: 22px; height: 11px; }
+.loop-profile-form label { display: grid; gap: 6px; font-size: 14px; font-weight: 700; }
+.loop-profile-form input { max-width: 100%; font-size: 14px; font-weight: 400; }
+.loop-profile-form input[type="text"] { width: min(100%,320px); padding: 8px 10px; border: 1px solid #dbe4ef; border-radius: 8px; }
+.loop-profile-hint, .loop-profile-status { margin: 5px 0 0; color: #52647b; font-size: 13px; }
+.loop-profile-status { margin: 0; color: #9f2948; }
+.loop-profile-status:empty { display: none; }
+.loop-profile-actions { display: flex; align-items: center; gap: 10px; }
 @media (max-width: 480px) {
   .loop-account-row:not(.loop-notification-row) { align-items: flex-start; flex-direction: column; gap: 4px; }
   .loop-account-row-copy { width: 100%; }
-  .loop-profile-overview, .loop-notification-overview { padding: 12px; gap: 8px; }
+  .loop-profile-overview, .loop-notification-overview { padding: 12px; gap: 8px; flex-wrap: wrap; }
+  .loop-profile-overview .loop-notification-summary { min-width: 100px; }
 }

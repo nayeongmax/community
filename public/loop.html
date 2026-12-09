@@ -17,6 +17,7 @@ import { sampleReplies } from '/loop-sample-replies.mjs';
 import { mountDiscussion } from '/loop-article.js';
 import { discussionMarkup } from '/loop-discussion-markup.mjs';
 import { createAccountViews } from '/loop-account-ui.mjs';
+import { readProfile, saveProfile } from '/loop-profile.mjs';
 const localSamples=[
  ['mapo-parents','마포 육아 이야기','서울 마포구','육아·교육','아이와 갈 만한 곳, 돌봄 정보를 나눠요.','주말에 아이와 갈 만한 실내 놀이터'],
  ['mapo-news','마포 동네 소식','서울 마포구','동네 소식','동네 행사와 생활에 필요한 소식을 공유해요.','이번 주 도서관 어린이 행사'],
@@ -37,6 +38,7 @@ const defaultCafes=[
 const el=id=>document.getElementById(id);
 const sessionKey='community-cafe-preview-login-v2';
 const profileNameKey='loop-preview-profile-name-v1';
+const profileScopeKey='loop-preview-profile-scope-v1';
 const storage={get(key,fallback){try{return localStorage.getItem(key)||fallback}catch{return fallback}},set(key,value){try{localStorage.setItem(key,value);return true}catch{return false}}};
 const postKey='loop-preview-posts-v1';
 let posts={};try{posts=JSON.parse(storage.get(postKey,'{}'))||{}}catch{}
@@ -116,7 +118,7 @@ function authForm(mode){const isLogin=mode==='login',signup=mode==='signup',look
  if(!isLogin){if(!challenge||challenge.email!==address||Date.now()>challenge.expires||challenge.attempts>=5){message('이메일 인증 코드를 다시 받아 주세요.');return}challenge.attempts++;if(challenge.code!==code.value){message('인증 코드가 일치하지 않습니다.');return}}
  submit.disabled=true;
  try{const account=demoAccounts.get(user);
- if(isLogin){if(!account||await verifier(secret.value,account.salt)!==account.digest){message('아이디 또는 비밀번호를 확인해 주세요.');return}form.reset();demoLogin(account.nickname||user);return}
+ if(isLogin){if(!account||await verifier(secret.value,account.salt)!==account.digest){message('아이디 또는 비밀번호를 확인해 주세요.');return}form.reset();demoLogin(account.nickname||user,user);return}
  if(lookup){const matches=[...demoAccounts].filter(([,account])=>account.email===address).map(([name])=>name);message(matches.length?'인증한 이메일의 아이디는 '+matches.join(', ')+'입니다.':'이 시안에 등록된 아이디가 없습니다.');challenge=null;return}
  if(signup&&account){message('이미 등록된 아이디입니다.');return}
  if(reset&&(!account||account.email!==address)){message('아이디와 가입할 때 인증한 이메일을 확인해 주세요.');return}
@@ -124,7 +126,7 @@ function authForm(mode){const isLogin=mode==='login',signup=mode==='signup',look
  }catch{message('이 브라우저에서 시안의 계정 작업을 처리할 수 없습니다.')}finally{submit.disabled=false}};
  const links=node('div','','links');if(isLogin)links.append(button('회원가입',()=>{location.hash='signup'},'textbtn'),button('아이디 찾기',()=>{location.hash='lookup'},'textbtn'),button('비밀번호 찾기',()=>{location.hash='recover'},'textbtn'));else links.append(button('로그인으로',()=>{location.hash='login'},'textbtn'));form.append(links);return form
 }
-function demoLogin(nickname){loggedIn=true;storage.set(sessionKey,'1');storage.set(profileNameKey,typeof nickname==='string'?nickname:'체험 회원');location.hash=returnRoute==='#login'?'':returnRoute;render()}
+function demoLogin(nickname,user){loggedIn=true;storage.set(sessionKey,'1');storage.set(profileNameKey,typeof nickname==='string'?nickname:'체험 회원');storage.set(profileScopeKey,user?'member:'+user:'demo');location.hash=returnRoute==='#login'?'':returnRoute;render()}
 function loginPage(view,mode='login'){const panel=node('section','','panel form-panel');const title={login:'로그인',signup:'회원가입',lookup:'아이디 찾기',recover:'비밀번호 재설정'}[mode];const copy={login:'가입한 아이디로 로그인하세요.',signup:'아이디와 비밀번호를 만들고, 나중에 계정을 복구할 이메일을 인증하세요.',lookup:'가입할 때 인증한 이메일로 등록된 아이디를 확인하세요.',recover:'아이디와 복구 이메일을 인증한 뒤 새 비밀번호를 정하세요.'}[mode];panel.append(node('h1',title),node('p',copy,'sub'),node('p','시안에서는 코드를 화면에 표시합니다. 테스트 계정은 새로고침하면 삭제됩니다.','note'),authForm(mode));if(mode==='login')panel.append(button('체험 계정으로 들어가기',demoLogin,'back'));view.append(panel)}
 function photo(cafe){const img=node('img');img.alt=cafe.alt;img.src=cafe.photo;img.loading='lazy';img.referrerPolicy='no-referrer';return img}
 const reactionKey='loop-preview-post-reactions-v1';
@@ -251,7 +253,7 @@ async function syncPublicPost(cafe,entry,remove=false){const id=publicPostId(ent
  if(!response.ok){const data=await response.json().catch(()=>null);throw new Error(data?.message||'공개 글을 서버에 저장할 수 없습니다.')}
  return remove?null:response.json()
 }
-async function refreshPublicPosts(){if(!livePublishing())return;try{const response=await fetch('/api/public-posts');if(!response.ok)return;const {posts:remote}=await response.json();sharedPosts=remote;if(!el('dialog').open&&!/^#write(?:\/|$)|\/post\//.test(location.hash))render()}catch{}}
+async function refreshPublicPosts(){if(!livePublishing())return;try{const response=await fetch('/api/public-posts');if(!response.ok)return;const {posts:remote}=await response.json();sharedPosts=remote;if(!el('dialog').open&&!/^#(?:write|my)(?:\/|$)|\/post\//.test(location.hash))render()}catch{}}
 function compose(cafe,editing,section,backHref){const canEdit=()=>!editing||(editing.guestPassword?editGrant===postRoute(cafe,editing)+'/edit':ownsEntry(editing));if(!canEdit())return;const notice=cafe===noticeBoard;if(notice&&!operatorMode())return;const guest=notice?false:editing?editing.guest===true:!loggedIn;const publicationId=editing?.liveId||crypto.randomUUID();const form=node('form','','form-panel'),title=node('input'),body=node('textarea'),url=node('input'),file=node('input'),status=node('p');title.required=true;title.maxLength=90;body.required=true;body.maxLength=3000;body.rows=9;url.type='url';file.type='file';file.accept='image/png,image/jpeg,image/webp,video/mp4,video/webm';status.setAttribute('role','alert');
  const tags=node('input'),tagsHint=node('span','띄어쓰기나 쉼표로 구분해 최대 8개까지 입력할 수 있어요.','sub');
  tags.maxLength=208;tags.placeholder='#육아정보 #등원준비';tags.autocomplete='off';tags.value=displayHashtags(editing?.tags).map(tag=>'#'+tag).join(' ');
@@ -521,9 +523,9 @@ function renderBannerAdmin(view){const heading=node('div','','topline'),status=n
  for(const line of ['기존 시안 글과 설정을 처음 운영 사이트로 옮길 때 사용하는 파일입니다.','새 운영 글은 게시할 때 서버에 저장되고 글 주소와 사이트맵에 자동으로 반영됩니다.','사이트맵을 네이버 서치어드바이저에 제출하면 네이버가 개별 글 주소를 발견하는 데 도움이 됩니다.'])steps.append(node('li',line));
  guide.append(node('h2','배포하려는 공개 글 저장'),steps,node('p','새 글을 올릴 때마다 이 메뉴를 사용할 필요는 없습니다.','sub'),button('공개 글 파일 다운로드',exportPublication,'primary'));view.append(guide);return}const placements=node('div','','tabs placement-tabs');for(const [key,label] of [['home','메인 광고'],['post','글 상세 광고'],['sidebar','로그인 아래 광고'],['inline','본문 광고']])placements.append(button(label,()=>{adminPlacement=key;render()},'',key===adminPlacement));view.append(placements);view.append(node('p','두 지면의 광고, 단가, 일정은 각각 저장됩니다. 각 슬롯에는 여러 광고를 등록할 수 있어요. 노출 기간에 해당하는 광고는 10초마다, 또는 새로고침할 때 다음 광고로 바뀝니다.','sub'));if(adminPlacement==='inline'){renderInlineAdmin(view);return}if(adminPlacement==='sidebar')view.append(renderSidebarSettings());view.append(bannerOverview(adminPlacement))}
 el('adAdmin').onclick=()=>{location.hash='banner-admin'};
-function logout(){loggedIn=false;storage.set(sessionKey,'0');storage.set(profileNameKey,'');if(el('dialog').open)el('dialog').close();location.hash='';render()}
+function logout(){loggedIn=false;storage.set(sessionKey,'0');storage.set(profileNameKey,'');storage.set(profileScopeKey,'');if(el('dialog').open)el('dialog').close();location.hash='';render()}
 function localAccountActivity(){
- const activity={nickname:storage.get(profileNameKey,'체험 회원'),posts:[],comments:[],likes:[]};
+ const activity={posts:[],comments:[],likes:[]};
  const reactions=readReactions();
  function include(cafe,entry,sample){
   const key=sample?'sample:'+cafe.id:postKeyFor(cafe,entry),href=postRoute(cafe,entry,sample);
@@ -549,9 +551,10 @@ function activityClaims(){
  const outgoing=Object.values(posts).flat().filter(entry=>entry.livePath&&(!entry.owner||entry.owner===actor));
  return Promise.all(outgoing.map(async entry=>{const id=publicPostId(entry);return {id,token:await publicationToken(id)}}))
 }
-const accountViews=createAccountViews({header:el('accountTools'),getLocal:localAccountActivity,getClaims:activityClaims,loggedIn:()=>loggedIn,online:livePublishing,logout});
+const currentProfileKey=()=> 'loop-browser-profile-v1:'+actor+':'+(storage.get(profileScopeKey,'demo')||'demo');
+const accountViews=createAccountViews({header:el('accountTools'),getLocal:localAccountActivity,getClaims:activityClaims,getProfile:()=>readProfile(storage,currentProfileKey(),storage.get(profileNameKey,'체험 회원')||'체험 회원'),saveProfile:changes=>saveProfile(storage,currentProfileKey(),changes),loggedIn:()=>loggedIn,online:livePublishing,logout});
 function render(){if(playingUrl){URL.revokeObjectURL(playingUrl);playingUrl=undefined}renderBanners();el('account').hidden=loggedIn;accountViews.sync();const view=el('view');view.replaceChildren();if(editGrant!==location.hash)editGrant=null;
- const accountPage=['#my','#notifications'].includes(location.hash);el('previewNote').hidden=accountPage;el('adSlots').hidden=accountPage;
+ const accountPage=['#my','#my/profile','#notifications'].includes(location.hash);el('previewNote').hidden=accountPage;el('adSlots').hidden=accountPage;
  if(accountPage){if(loggedIn)accountViews.open(view,location.hash);else login(location.hash);return}
  if(routeWrite(view)||routePost(view))return;lastViewed='';const cafe=selected();if(location.hash==='#banner-admin'){renderBannerAdmin(view);return}if(['#login','#signup','#lookup','#recover'].includes(location.hash)){loginPage(view,location.hash.slice(1));return}if(cafe)renderCafe(view,cafe);else renderDirectory(view)}
 el('home').onclick=()=>{query='';location.hash='';render()};el('account').onclick=()=>login();window.addEventListener('hashchange',()=>{if(el('dialog').open)el('dialog').close();query='';render();if(location.hash==='#banner-admin'&&pendingBannerEditor!==null){const index=pendingBannerEditor;pendingBannerEditor=null;openBannerEditor(index,null)}});window.addEventListener('storage',event=>{if(event.key===sidebarKey){refreshSidebarAd();return}if(event.key===moderationKey){moderation=loadModeration();if(el('dialog').open)el('dialog').close();render();return}const placement=Object.keys(bannerKeys).find(key=>event.key===bannerKeys[key]);if(placement){inventory[placement]=loadBanners(placement);renderBanners();refreshSidebarAd();return}if(event.key!==postKey&&event.key!==cafeKey)return;try{posts=JSON.parse(storage.get(postKey,'{}'));created=JSON.parse(storage.get(cafeKey,'[]'));cafes.splice(0,cafes.length,noticeBoard,...boards,...created,...defaultCafes,...localSamples);if(!el('dialog').open)render()}catch{}});setInterval(()=>{renderBanners();refreshSidebarAd()},1000);render();if(livePublishing()){refreshPublicPosts();setInterval(refreshPublicPosts,30000)}
