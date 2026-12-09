@@ -9,6 +9,7 @@ export function mountDiscussion(article, endpoint, initializeSession = false) {
   });
   let discussion;
   let pending = false;
+  let actions = Promise.resolve();
 
   function element(tag, text, className) {
     const item = document.createElement(tag);
@@ -42,26 +43,32 @@ export function mountDiscussion(article, endpoint, initializeSession = false) {
       item.textContent = discussion[item.dataset.count];
     }
     for (const item of article.querySelectorAll('[data-vote]')) {
-      const active = item.dataset.vote === discussion.vote;
-      item.setAttribute('aria-pressed', String(active));
-      if (item.dataset.vote === 'like') item.firstElementChild.textContent = active ? '♥' : '♡';
+      if (item.dataset.vote === 'like') {
+        const liked = discussion.liked ?? discussion.vote === 'like';
+        item.classList.toggle('is-reacted', liked);
+        item.firstElementChild.textContent = liked ? '♥' : '♡';
+      } else item.setAttribute('aria-pressed', String(discussion.vote === 'dislike'));
     }
   }
 
-  async function change(action, after) {
-    if (pending || !discussion) return;
-    pending = true;
-    status.textContent = '';
-    try {
-      discussion = await request(action);
-      rememberActivity(endpoint);
-      drawCounts();
-      after?.();
-    } catch (error) {
-      status.textContent = error.message || '잠시 후 다시 시도해 주세요.';
-    } finally {
-      pending = false;
-    }
+  function change(action, after, repeatable = false) {
+    if (!repeatable && pending) return;
+    if (!repeatable) pending = true;
+    actions = actions.then(async () => {
+      try {
+        await loaded;
+        if (!discussion) return;
+        status.textContent = '';
+        discussion = await request(typeof action === 'function' ? action() : action);
+        rememberActivity(endpoint);
+        drawCounts();
+        after?.();
+      } catch (error) {
+        status.textContent = error.message || '잠시 후 다시 시도해 주세요.';
+      } finally {
+        if (!repeatable) pending = false;
+      }
+    });
   }
 
   function commentForm(options = {}) {
@@ -119,15 +126,14 @@ export function mountDiscussion(article, endpoint, initializeSession = false) {
     meta.append(element('strong', comment.author), time);
     function drawHeart(current) {
       heart.textContent = (current.hearted ? '♥ ' : '♡ ')+current.hearts;
-      heart.setAttribute('aria-pressed', String(current.hearted));
+      heart.classList.toggle('is-reacted', current.hearted);
       heart.setAttribute('aria-label', '댓글 공감 '+current.hearts);
     }
     const heart = button('', () => {
-      const current = discussion.comments.find(item => item.id === comment.id);
-      change({ type: 'heart', id: comment.id, active: !current.hearted }, () => {
+      change({ type: 'heart', id: comment.id, active: true }, () => {
         drawHeart(discussion.comments.find(item => item.id === comment.id));
         if (sort.value === 'popular') drawComments();
-      });
+      }, true);
     }, 'comment-heart');
     drawHeart(comment);
     head.append(avatar, meta, heart);
@@ -177,7 +183,7 @@ export function mountDiscussion(article, endpoint, initializeSession = false) {
   for (const item of article.querySelectorAll('[data-vote]')) {
     item.addEventListener('click', () => {
       const vote = item.dataset.vote;
-      change({ type: 'vote', vote: discussion?.vote === vote ? null : vote });
+      change(() => ({ type: 'vote', vote: vote === 'dislike' && discussion.vote === 'dislike' ? null : vote }), undefined, true);
     });
   }
   const copy = article.querySelector('[data-copy-url]');
@@ -219,7 +225,7 @@ export function mountDiscussion(article, endpoint, initializeSession = false) {
     heading.focus({ preventScroll: true });
     heading.closest('.loop-comments').scrollIntoView({ block: 'start' });
   });
-  load().catch(error => { status.textContent = error.message; });
+  const loaded = load().catch(error => { status.textContent = error.message; });
 }
 
 const publicArticle = document.querySelector('[data-post-id]');

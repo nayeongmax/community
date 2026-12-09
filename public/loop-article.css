@@ -49,7 +49,7 @@
 .loop-view-icon::after { position: absolute; top: 2px; left: 4px; width: 4px; height: 4px; border: 1px solid currentColor; border-radius: 50%; content: ''; }
 .loop-detail .loop-metric:hover:is(a,button) { border-color: #8eb5f0; background: #f5f8fe; }
 .loop-detail :is(.loop-metric, .comment-heart)[aria-pressed="true"] { border-color: #a8caff; color: #1749a1; background: #edf4ff; }
-.loop-detail .like-post[aria-pressed="true"], .loop-detail .comment-heart[aria-pressed="true"] { border-color: #efb0bd; color: #a9264a; background: #fff1f4; }
+.loop-detail :is(.like-post, .comment-heart).is-reacted { border-color: #efb0bd; color: #a9264a; background: #fff1f4; }
 .loop-detail .loop-feedback { margin: 0 0 10px; color: var(--detail-muted); font-size: 13px; }
 .loop-detail .loop-feedback:empty { display: none; }
 .loop-detail .loop-comments { scroll-margin-top: 16px; padding-top: 22px; border-top: 1px solid var(--detail-line); }

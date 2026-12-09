@@ -1,7 +1,7 @@
 export function discussionMarkup({ likes = 0, dislikes = 0, commentCount = 0, views = 0 } = {}, useAnchor = true) {
   const commentMetric = '<span class="loop-comment-icon" aria-hidden="true"></span> 댓글 <strong data-count="commentCount">'+commentCount+'</strong>';
   return '<div class="loop-metrics" aria-label="게시글 반응">'
-    +'<button type="button" class="loop-metric like-post" data-vote="like" aria-pressed="false"><span aria-hidden="true">♡</span> 공감 <strong data-count="likes">'+likes+'</strong></button>'
+    +'<button type="button" class="loop-metric like-post" data-vote="like"><span aria-hidden="true">♡</span> 공감 <strong data-count="likes">'+likes+'</strong></button>'
     +'<button type="button" class="loop-metric dislike-post" data-vote="dislike" aria-pressed="false"><span aria-hidden="true">↓</span> 비추천 <strong data-count="dislikes">'+dislikes+'</strong></button>'
     +(useAnchor?'<a class="loop-metric" href="#comments">'+commentMetric+'</a>':'<button type="button" class="loop-metric" data-jump-comments>'+commentMetric+'</button>')
     +'<span class="loop-metric"><span class="loop-view-icon" aria-hidden="true"></span> 조회 <strong data-count="views">'+views+'</strong></span></div>'
