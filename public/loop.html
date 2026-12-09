@@ -104,7 +104,7 @@ let returnRoute=''; function login(next=location.hash){returnRoute=typeof next==
 // Preview accounts and credentials live only in memory for this page session.
 const demoAccounts=new Map();
 async function verifier(value,salt){const bytes=new TextEncoder().encode(salt+'|'+value);const digest=await crypto.subtle.digest('SHA-256',bytes);return Array.from(new Uint8Array(digest),byte=>byte.toString(16).padStart(2,'0')).join('')}
-function authForm(mode){if(livePublishing())return liveAuthForm({node,button,mode,configured:liveMember.configured,onLogin:acceptLiveMember});const isLogin=mode==='login',signup=mode==='signup',lookup=mode==='lookup',reset=mode==='recover';const form=node('form','','auth'+(isLogin?'':' flow')),status=node('p');status.setAttribute('role','status');
+function authForm(mode){if(livePublishing())return liveAuthForm({node,button,mode,configured:liveMember.configured,google:liveMember.google,onLogin:acceptLiveMember});const isLogin=mode==='login',signup=mode==='signup',lookup=mode==='lookup',reset=mode==='recover';const form=node('form','','auth'+(isLogin?'':' flow')),status=node('p');status.setAttribute('role','status');
  function field(label,type,autocomplete){const input=node('input');input.type=type;input.required=true;if(autocomplete)input.autocomplete=autocomplete;const wrap=node('label',label);wrap.append(input);form.append(wrap);return input}
  const id=isLogin||signup||reset?field('아이디','text','username'):null;
  if(id){id.maxLength=24;if(signup)id.pattern='[a-zA-Z0-9_]{4,24}'}
@@ -137,7 +137,7 @@ function authForm(mode){if(livePublishing())return liveAuthForm({node,button,mod
 }
 function demoLogin(nickname,user){loggedIn=true;storage.set(sessionKey,'1');storage.set(profileNameKey,typeof nickname==='string'?nickname:'체험 회원');storage.set(profileScopeKey,user?'member:'+user:'demo');location.hash=returnRoute==='#login'?'':returnRoute;render()}
 function acceptLiveMember(profile){
- liveMember={configured:true,profile};loggedIn=true;
+ liveMember={...liveMember,configured:true,profile};loggedIn=true;
  const clean=new URL(location.href);clean.searchParams.delete('auth');history.replaceState(null,'',clean);
  location.hash=returnRoute&&returnRoute!=='#login'?returnRoute:'#my';
  returnRoute='';render()

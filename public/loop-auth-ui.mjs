@@ -6,7 +6,7 @@ export const loadLoopMember=()=>operatorRequest(endpoint+'/session');
 export const logoutLoopMember=()=>operatorRequest(endpoint+'/logout','POST',{});
 export const saveLoopMember=nickname=>operatorRequest(endpoint+'/profile','POST',{nickname});
 
-export function liveAuthForm({node,button,mode,configured,onLogin}) {
+export function liveAuthForm({node,button,mode,configured,google,onLogin}) {
   const form=node('form','','auth flow');
   const status=node('p','','hint');
   status.setAttribute('role','status');
@@ -33,7 +33,7 @@ export function liveAuthForm({node,button,mode,configured,onLogin}) {
   const submit=node('button',login?'로그인':signup?'가입 링크 받기':reset?'비밀번호 저장':'재설정 링크 받기','primary');
   submit.type='submit';
   form.append(status,submit);
-  if(login||signup){
+  if((login||signup)&&google){
     const google=node('a','Google로 계속하기','loop-google-signin');
     google.href=endpoint+'/google';
     form.append(google);
