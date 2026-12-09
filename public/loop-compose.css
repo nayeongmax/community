@@ -23,6 +23,7 @@ body .compose-page {
 .compose-page .compose-back:hover { background: var(--soft); }
 .compose-page .form-panel { display: grid; gap: 19px; }
 .compose-page .form-panel > label { display: grid; gap: 7px; margin: 0; }
+.compose-page .form-panel > label[hidden] { display: none; }
 .compose-page .form-panel > .compose-check { display: flex; }
 .compose-page .form-panel label > :is(input, select, textarea) { margin: 0; }
 .compose-page textarea { min-height: 240px; line-height: 1.65; }

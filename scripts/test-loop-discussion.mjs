@@ -31,10 +31,11 @@ const detail = '/live-posts/'+id;
 const post = '/api/public-posts/'+id;
 const discussion = post+'/discussion';
 const handle = handlerFor(store, { 'work-talk': '부업 수다' }, origin);
+const testPassword=Buffer.from('게시글 테스트 7번').toString('base64url');
 function call(path, method = 'GET', body, headers = {}) {
   return handle(new Request(origin+path, {
     method, body: body && JSON.stringify(body),
-    headers: { Origin: origin, 'Content-Type': 'application/json', ...headers },
+    headers: { Origin: origin, 'Content-Type': 'application/json', 'X-Loop-Post-Password':testPassword, ...headers },
   }));
 }
 const created = await call(post, 'PUT', {
@@ -257,7 +258,7 @@ const videoArticle = '/live-posts/'+videoId;
 const videoPost = '/api/public-posts/'+videoId;
 const videoAPI = videoPost+'/video';
 const videoToken = 'c'.repeat(64);
-const videoHeaders = { 'X-Loop-Edit-Token': videoToken };
+const videoHeaders = { 'X-Loop-Edit-Token': videoToken, 'X-Loop-Post-Password':testPassword };
 const memberHeaders = { Cookie: 'test-member=1' };
 const uploaded = new Set();
 const media = {
@@ -301,3 +302,43 @@ assert.equal((await videoCall(videoPost,'DELETE',null,videoHeaders)).status,204)
 assert.ok(!uploaded.has(target.path));
 assert.equal((await videoCall(videoAPI)).status,404);
 console.log('Direct video publishing, separate browser playback, member access, and attachment removal verified.');
+
+const categoryPath='/api/loop-categories';
+const parent='section-ce85f7c3-cf34-42a1-8488-763ec1596a8e';
+const child='board-252850b1-ad92-4b81-a80c-24969f304624';
+const draft=await (await adminCall(categoryPath+'?manage=1','GET',undefined,operatorHeaders)).json();
+draft.config.sections.push(['자동차',parent]);
+draft.config.boards.push({id:child,parentId:parent,name:'차량 관리'});
+draft.config.order.sections=[parent,'parenting','side-work'];
+assert.equal((await adminCall(categoryPath,'PUT',draft)).status,403);
+assert.equal((await adminCall(categoryPath,'PUT',draft,operatorHeaders)).status,200);
+assert.equal((await adminCall(categoryPath,'PUT',draft,operatorHeaders)).status,409);
+const categoryPostId='7a491034-e320-46fa-a703-0a823f3ec88a';
+const categoryPost='/api/public-posts/'+categoryPostId;
+const categoryArticle='/live-posts/'+categoryPostId;
+const author={'X-Loop-Edit-Token':'f'.repeat(64)};
+const protectedAuthor={...author,'X-Loop-Post-Password':testPassword};
+const anonymousPost={boardId:child,title:'자동차 게시판 테스트',body:'차량 관리 정보',anonymous:true};
+assert.equal((await adminCall(categoryPost,'PUT',anonymousPost,author)).status,400);
+assert.equal((await adminCall(categoryPost,'PUT',anonymousPost,protectedAuthor)).status,201);
+assert.equal((await adminCall(categoryPost,'PUT',anonymousPost,author)).status,403);
+assert.equal((await adminCall(categoryPost,'DELETE',undefined,{...author,'X-Loop-Post-Password':Buffer.from('잘못된 비밀번호').toString('base64url')})).status,403);
+const rendered=await (await adminCall(categoryArticle)).text();
+assert.ok(rendered.includes('차량 관리')&&rendered.includes('자동차'));
+assert.ok(!rendered.includes(records.get(categoryPostId).data.password.hash));
+assert.ok((await (await adminCall('/live-sitemap.xml')).text()).includes(categoryPostId));
+const update=await (await adminCall(categoryPath+'?manage=1','GET',undefined,operatorHeaders)).json();
+update.config.visibility[parent]='hidden';
+assert.equal((await adminCall(categoryPath,'PUT',update,operatorHeaders)).status,200);
+assert.equal((await adminCall(categoryArticle)).status,404);
+assert.ok(!(await (await adminCall('/live-sitemap.xml')).text()).includes(categoryPostId));
+assert.ok(!(await (await adminCall(categoryPath)).text()).includes('차량 관리'));
+const restore=await (await adminCall(categoryPath+'?manage=1','GET',undefined,operatorHeaders)).json();
+delete restore.config.visibility[parent];
+restore.config.names[child]='자동차 정비';
+restore.config.parents[child]='side-work';
+assert.equal((await adminCall(categoryPath,'PUT',restore,operatorHeaders)).status,200);
+assert.ok((await (await adminCall(categoryArticle)).text()).includes('자동차 정비'));
+assert.equal((await adminCall(categoryPost,'DELETE',undefined,protectedAuthor)).status,204);
+assert.equal((await adminCall(categoryArticle)).status,404);
+console.log('Shared category creation, ordering, hiding, restoration and anonymous post password enforcement verified.');
