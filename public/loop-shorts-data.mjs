@@ -1,0 +1,39 @@
+const videos = [
+  ['육아', [
+    ['lpVntES5wsM', '종이컵 팽이 만들기', '꼬미쌤TV'],
+    ['h943qHIcweY', '입소상담 체크리스트와 준비서류', '리니쭈니_육아정리노트'],
+    ['sdHAkuT0LAA', '과학 놀이로 무지개 다리 만들기', '아트꼼'],
+    ['CTYPcVU91bg', '어린이집 등원 가방 체크리스트', '또맘언니'],
+    ['yLcIZtYlPdo', '자석 블록으로 미니 축구 놀이', '우파루파맘'],
+  ]],
+  ['재택·프리랜서', [
+    ['ULw7ebhee2U', '첫 외주 견적, 시간보다 먼저 보는 것', 'AI부업노트'],
+    ['tBdAIgvkipY', '프리랜서 번역가의 하루', '언어의 온도'],
+    ['VBiRYk3wCxU', '투잡 프리랜서의 하루', '졍냥'],
+    ['g7zJHW4QQGI', '프리랜서 작업 단가 정하기', '은지 Eunji Illustration'],
+    ['gOkowyHb-Iw', '외주 견적서에 넣을 작업 범위 3줄', '대표님몰래수익화'],
+  ]],
+  ['AI·콘텐츠', [
+    ['op4-N3VH6aA', '캡컷 자동 자막을 만드는 두 가지 방법', '까망'],
+    ['aFKqr_s2tq0', '챗GPT와 캡컷으로 영상 편집 자동화', '맘디 momdi'],
+    ['Yl4ON-dOYnY', '캡컷 모바일 자막의 스타일과 효과', '편집해드려요'],
+    ['-tVgP1tZvcw', '캡컷 자막 한 번에 넣고 수정하기', '꿈빛윤쓰맘'],
+    ['whOHsQ2OTaU', '캡컷 자막을 깔끔하게 보이게 하는 법', '꿈빛윤쓰맘'],
+  ]],
+];
+
+export const shortsTopics = videos.map(([topic]) => topic);
+export const youtubeId = /^[a-zA-Z0-9_-]{11}$/;
+
+export function seoulDay(now = Date.now()) {
+  return new Date(now + 9 * 3600000).toISOString().slice(0, 10);
+}
+
+export function curatedShorts(day) {
+  const dayIndex = Date.parse(day + 'T00:00:00Z') / 86400000;
+  return videos.map(([topic, choices]) => {
+    const index = ((dayIndex % choices.length) + choices.length) % choices.length;
+    const [id, title, channel] = choices[index];
+    return { id, topic, title, channel };
+  });
+}

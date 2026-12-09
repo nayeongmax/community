@@ -17,3 +17,6 @@
 
 [[plugins]]
   package = "@netlify/plugin-nextjs"
+
+[functions."refresh-loop-shorts"]
+  schedule = "5 15 * * *"
