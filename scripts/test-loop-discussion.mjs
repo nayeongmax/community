@@ -159,3 +159,68 @@ assert.equal(likes.entries[0].likes[0].message,'게시글 공감');
 const inbox = await (await call(activityPath,'POST',{posts:[{id,token:'a'.repeat(64)}]},visitorA)).json();
 assert.equal(inbox.entries[0].notifications.filter(item=>item.kind==='like'&&item.createdAt).length,1);
 console.log('Article paragraphs, hashtags, shared discussion, scoped activity and notifications verified.');
+
+const operatorSecret = 'only-used-in-the-isolated-operator-test';
+const adminHandle = handlerFor(store, { 'work-talk':'부업 수다', notices:'공지사항' }, origin, operatorSecret);
+function adminCall(path, method='GET', body, headers={}) {
+  return adminHandle(new Request(origin+path,{
+    method, body:body===undefined?undefined:JSON.stringify(body),
+    headers:{Origin:origin,'Content-Type':'application/json',...headers},
+  }));
+}
+const sessionPath='/api/loop-operator';
+const bannerPath='/api/loop-post-banners';
+const moderation=post+'?status=hidden';
+assert.deepEqual(await (await adminCall(sessionPath)).json(),{enabled:true,active:false});
+assert.equal((await adminCall(sessionPath,'POST',{key:'wrong'})).status,403);
+assert.equal((await adminCall(moderation,'PATCH')).status,403);
+assert.equal((await adminCall(bannerPath+'?manage=1')).status,403);
+const session=await adminCall(sessionPath,'POST',{key:operatorSecret});
+const sessionCookie=session.headers.get('set-cookie');
+assert.match(sessionCookie,/__Host-loop-operator=.*; Path=\/; Secure; HttpOnly; SameSite=Strict/);
+const operatorHeaders={ Cookie:sessionCookie.split(';')[0] };
+assert.equal((await (await adminCall(sessionPath,'GET',undefined,operatorHeaders)).json()).active,true);
+assert.equal((await adminCall(moderation,'PATCH',undefined,{Cookie:operatorHeaders.Cookie+'0'})).status,403);
+assert.equal((await adminCall(moderation,'PATCH',undefined,{...operatorHeaders,Origin:'https://other.example'})).status,403);
+assert.equal((await adminCall(moderation,'PATCH',undefined,operatorHeaders)).status,200);
+assert.equal((await adminCall(detail)).status,404);
+assert.equal((await adminCall(discussion)).status,404);
+assert.match((await adminCall(detail,'GET',undefined,operatorHeaders)).headers.get('x-robots-tag'), /noindex/);
+assert.ok(!(await (await adminCall('/live-sitemap.xml')).text()).includes(id));
+assert.equal((await adminCall('/api/public-posts?manage=1')).status,403);
+const adminPosts=await (await adminCall('/api/public-posts?manage=1','GET',undefined,operatorHeaders)).json();
+assert.equal(adminPosts.posts.find(post=>post.id===id).hidden,true);
+assert.equal((await adminCall(post+'?status=public','PATCH',undefined,operatorHeaders)).status,200);
+assert.equal((await adminCall(detail)).status,200);
+assert.ok((await (await adminCall('/live-sitemap.xml')).text()).includes(id));
+
+const noticeId='6f5da7f0-8c94-40f0-b4bc-10b4a7b07e35';
+const noticePath='/api/public-posts/'+noticeId;
+const noticeData={title:'운영 공지',body:'이번 주 안내입니다.',boardId:'notices'};
+const noticeToken={'X-Loop-Edit-Token':'c'.repeat(64)};
+assert.equal((await adminCall(noticePath,'PUT',noticeData,noticeToken)).status,403);
+assert.equal((await adminCall(noticePath,'PUT',noticeData,{...noticeToken,...operatorHeaders})).status,201);
+assert.ok((await (await adminCall('/live-sitemap.xml')).text()).includes(noticeId));
+assert.equal((await adminCall(noticePath+'?status=deleted','PATCH',undefined,operatorHeaders)).status,200);
+assert.equal((await adminCall('/live-posts/'+noticeId)).status,404);
+assert.equal((await adminCall(noticePath,'PUT',noticeData,{...noticeToken,...operatorHeaders})).status,404);
+
+const image='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jMioAAAAASUVORK5CYII=';
+const ad={title:'본문 광고',image,link:'https://example.com/'};
+assert.equal((await adminCall(bannerPath,'PUT',ad)).status,403);
+assert.equal((await adminCall(bannerPath,'PUT',{...ad,link:'javascript:alert(1)'},operatorHeaders)).status,400);
+assert.equal((await adminCall(bannerPath,'PUT',ad,operatorHeaders)).status,200);
+assert.equal((await adminCall(bannerPath,'PUT',{...ad,start:Date.now()+3600000},operatorHeaders)).status,200);
+const publicBanners=await (await adminCall(bannerPath)).json();
+assert.equal(publicBanners.banners.length,1);
+assert.equal(publicBanners.banners[0].image,undefined);
+assert.equal((await adminCall(publicBanners.banners[0].imagePath)).headers.get('content-type'),'image/png');
+const allBanners=await (await adminCall(bannerPath+'?manage=1','GET',undefined,operatorHeaders)).json();
+assert.equal(allBanners.banners.length,2);
+assert.equal((await adminCall(allBanners.banners[1].imagePath)).status,404);
+assert.equal((await adminCall(allBanners.banners[0].imagePath,'DELETE',undefined,operatorHeaders)).status,200);
+assert.equal((await (await adminCall(bannerPath)).json()).banners.length,0);
+assert.match((await (await adminCall(detail)).text()),/data-loop-post-banner[\s\S]*data-comment-list/);
+const logoutResult=await adminCall(sessionPath,'DELETE',undefined,operatorHeaders);
+assert.match(logoutResult.headers.get('set-cookie'),/Max-Age=0/);
+console.log('Operator access, moderation, notice publishing, homepage listing and scheduled post banners verified.');

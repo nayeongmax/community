@@ -80,7 +80,7 @@ export function homeShorts({ node, button, openDialog, dialog, group }) {
   return section;
 }
 
-export function manageShorts({ node, button }) {
+export function manageShorts({ node, button, operatorSession=false }) {
   const panel=node('section','','panel loop-shorts-admin');
   const form=node('form');
   const status=node('p','','sub');
@@ -134,7 +134,7 @@ export function manageShorts({ node, button }) {
       if(!response.ok)throw new Error();
       const current=await response.json();
       if(!current.promotions)throw new Error();
-      enabled=current.adminEnabled;
+      enabled=operatorSession||current.adminEnabled;
       setFields(current.promotions);
       status.textContent=enabled?'':'Netlify에서 LOOP_SHORTS_ADMIN_KEY를 설정하면 변경을 저장할 수 있어요.';
     }catch{
@@ -149,7 +149,7 @@ export function manageShorts({ node, button }) {
     busy(true);
     try{
       const response=await fetch('/api/loop-shorts',{
-        method:'PUT',headers:{'Content-Type':'application/json',Authorization:'Bearer '+operatorKey.value.trim()},
+        method:'PUT',headers:{'Content-Type':'application/json',...(!operatorSession&&{Authorization:'Bearer '+operatorKey.value.trim()})},
         body:JSON.stringify({version,groups}),
       });
       const current=await response.json();
@@ -160,7 +160,9 @@ export function manageShorts({ node, button }) {
     }catch(error){status.textContent=error.message||'홍보 쇼츠를 저장할 수 없어요.';}
     finally{operatorKey.value='';busy(false);}
   };
-  form.append(cards,operatorLabel,controls,status);
+  form.append(cards);
+  if(!operatorSession)form.append(operatorLabel);
+  form.append(controls,status);
   panel.append(node('h2','홍보 쇼츠'),node('p','등록한 영상은 해당 카테고리의 앞에 표시됩니다. 비어 있는 자리는 일일 추천 영상이 채웁니다.','sub'),form);
   load();
   return panel;

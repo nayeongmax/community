@@ -1,3 +1,4 @@
+import { mountPostBanner } from '/loop-operator-ui.mjs';
 import { rememberActivity } from '/loop-account-ui.mjs';
 
 export function mountDiscussion(article, endpoint, initializeSession = false) {
@@ -229,4 +230,5 @@ export function mountDiscussion(article, endpoint, initializeSession = false) {
 }
 
 const publicArticle = document.querySelector('[data-post-id]');
+if (publicArticle) mountPostBanner(publicArticle.querySelector('[data-loop-post-banner]'));
 if (publicArticle) mountDiscussion(publicArticle, '/api/public-posts/'+encodeURIComponent(publicArticle.dataset.postId)+'/discussion');
