@@ -37,6 +37,7 @@ const separateOperator = configuredLoopOperator({
   LOOP_OPERATOR_USERNAME:'test-operator',
   LOOP_OPERATOR_PASSWORD:'separate-test-password',
 });
+assert.equal(configuredLoopOperator({LOOP_OPERATOR_PASSWORD:'test-password'}).username,'admin');
 const separateLogin = (username,key) => operatorSession(new Request('https://loop.example/api/loop-operator',{
   method:'POST',headers:{Origin:'https://loop.example','Content-Type':'application/json'},body:JSON.stringify({username,key}),
 }),separateOperator.secret,separateOperator.username,separateOperator.password);
