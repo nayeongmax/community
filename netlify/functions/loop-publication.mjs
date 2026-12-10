@@ -2,6 +2,7 @@ import { getStore } from '@netlify/blobs';
 import { handlerFor } from '../../lib/loop-live-publication.mjs';
 import { postVideoStorage } from '../../lib/loop-post-video.mjs';
 import { hasLoopMember } from '../../lib/loop-auth.mjs';
+import { configuredLoopOperator } from '../../lib/loop-operator.mjs';
 
 const boardPolicy = {
   notices: '공지사항',
@@ -18,6 +19,7 @@ export default (request, context) => {
   const name = production ? 'loop-public-posts' : 'loop-preview-posts-'+(context.deploy?.id||'local');
   const canonical = production ? (process.env.NEXT_PUBLIC_SITE_URL||process.env.URL) : undefined;
   if (production) videoStorage ??= postVideoStorage();
-  return handlerFor(getStore({ name, consistency:'strong' }), boardPolicy, canonical, production?(process.env.LOOP_ADMIN_KEY||process.env.LOOP_SHORTS_ADMIN_KEY):undefined,
-    production ? { video: videoStorage, member: hasLoopMember, operatorLogin:process.env.LOOP_ADMIN_USERNAME?.trim()||'admin' } : undefined)(request);
+  const operator = production ? configuredLoopOperator(process.env) : undefined;
+  return handlerFor(getStore({ name, consistency:'strong' }), boardPolicy, canonical, operator?.secret,
+    operator ? { video: videoStorage, member: hasLoopMember, operatorLogin:operator.username, operatorPassword:operator.password } : undefined)(request);
 };

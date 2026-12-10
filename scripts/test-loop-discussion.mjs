@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { handlerFor } from '../lib/loop-live-publication.mjs';
 import { articleLinks, articleParagraphs, readHashtags } from '../public/loop-post-content.mjs';
 import { boardPagination, boardViewMode, galleryPageSize } from '../public/loop-board-navigation.mjs';
+import { configuredLoopOperator, isLoopOperator, operatorSession } from '../lib/loop-operator.mjs';
 import { categoryShortsGroups, curatedCategoryShorts, curatedShorts, shortsGroupFor } from '../public/loop-shorts-data.mjs';
 import { categoryDailyShorts, displayShorts } from '../lib/loop-shorts.mjs';
 
@@ -30,6 +31,22 @@ assert.equal(boardViewMode('list','gallery'),'gallery');
 assert.equal(boardViewMode('list',null),'list');
 assert.equal(boardViewMode('gallery','unknown'),'gallery');
 assert.equal(boardViewMode('trade',null),'gallery');
+
+const separateOperator = configuredLoopOperator({
+  LOOP_ADMIN_KEY:'old-test-key',
+  LOOP_OPERATOR_USERNAME:'test-operator',
+  LOOP_OPERATOR_PASSWORD:'separate-test-password',
+});
+const separateLogin = (username,key) => operatorSession(new Request('https://loop.example/api/loop-operator',{
+  method:'POST',headers:{Origin:'https://loop.example','Content-Type':'application/json'},body:JSON.stringify({username,key}),
+}),separateOperator.secret,separateOperator.username,separateOperator.password);
+assert.equal((await separateLogin('admin','old-test-key')).status,403);
+assert.equal((await separateLogin('test-operator','old-test-key')).status,403);
+const separateSession = await separateLogin('test-operator','separate-test-password');
+assert.equal(separateSession.status,200);
+const separateCookie = separateSession.headers.get('Set-Cookie').split(';')[0];
+assert.equal(isLoopOperator(new Request('https://loop.example',{headers:{Cookie:separateCookie}}),separateOperator.secret),true);
+assert.equal(isLoopOperator(new Request('https://loop.example',{headers:{Cookie:separateCookie}}),'old-test-key'),false);
 
 const records = new Map();
 let etag = 0;

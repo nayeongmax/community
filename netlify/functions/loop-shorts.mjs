@@ -1,4 +1,4 @@
-import { isLoopOperator } from '../../lib/loop-operator.mjs';
+import { configuredLoopOperator, isLoopOperator } from '../../lib/loop-operator.mjs';
 import { getStore } from '@netlify/blobs';
 import { categoryDailyShorts, dailyShorts, displayShorts } from '../../lib/loop-shorts.mjs';
 import { adminConfigured, readPromotions, savePromotions } from '../../lib/loop-shorts-promotions.mjs';
@@ -12,7 +12,7 @@ export default async (request, context) => {
   if (!['GET','PUT'].includes(request.method)) return new Response(null, { status:405, headers:{ Allow:'GET, PUT' } });
   const secret=process.env.LOOP_SHORTS_ADMIN_KEY;
   const production=context.deploy?.context==='production';
-  const operator=production&&isLoopOperator(request,process.env.LOOP_ADMIN_KEY||secret);
+  const operator=production&&isLoopOperator(request,configuredLoopOperator(process.env).secret);
   const store=production?getStore({name:'loop-home-shorts',consistency:'strong'}):undefined;
   const section=new URL(request.url).searchParams.get('section');
   async function publicSections(){

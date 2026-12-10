@@ -806,11 +806,11 @@ async function updateOperatorSession(){
   const changed=previous.active!==operatorMode();
   el('adAdmin').hidden=!operatorMode();
   if(previous.active&&!operatorMode()){sharedPosts=sharedPosts.filter(post=>!post.hidden);managedCategories=false;await initCategories()}
-  const loginRoute=['#operator-login','#banner-admin'].includes(location.hash);
-  if((changed&&!writing())||(loginRoute&&previous.enabled!==result.enabled&&result.enabled===false)||(!location.hash&&writePath()==='notice'&&changed))render();
+  const adminRoute=location.hash==='#banner-admin';
+  if((changed&&!writing())||(adminRoute&&previous.enabled!==result.enabled)||(!location.hash&&writePath()==='notice'&&changed))render();
   if(changed)refreshPublicPosts();
   if(changed||previous.enabled===null)reloadCloudAds()
- }catch{if(previous.enabled===null&&['#banner-admin','#operator-login'].includes(location.hash)){operatorSession={enabled:false,active:false};render()}}
+ }catch{if(previous.enabled===null&&location.hash==='#banner-admin'){operatorSession={enabled:false,active:false};render()}}
  finally{checkingOperator=undefined}
 }
 function allowed(key){return key.startsWith('sample:')?sampleVisible(key.slice(7)):!moderation[key]}
@@ -1092,27 +1092,12 @@ function bannerOverview(placement){
  }
  panel.append(grid);return panel
 }
-function renderOperatorLogin(view){
- const panel=node('section','','panel'),form=node('form','','form-panel'),userLabel=node('label','운영자 아이디'),username=node('input'),label=node('label','운영자 비밀번호'),key=node('input'),status=node('p','','sub'),submit=node('button','운영자 로그인','primary');
- username.autocomplete='username';username.required=true;userLabel.append(username);
- key.type='password';key.autocomplete='current-password';key.required=true;label.append(key);
- status.setAttribute('role','status');
- form.append(node('h1','운영자 로그인'),userLabel,label,status,submit);
- if(operatorSession.enabled===false)status.textContent='운영자 설정을 확인해 주세요.';
- form.onsubmit=async event=>{
-  event.preventDefault();
-  if(submit.disabled)return;
-  submit.disabled=true;
-  try{
-   operatorSession=await operatorRequest('/api/loop-operator','POST',{username:username.value,key:key.value});
-   key.value='';adminTab='body-ads';location.hash='banner-admin';refreshPublicPosts();reloadCloudAds();
-  }catch(error){status.textContent=error.message;}
-  finally{submit.disabled=false;}
- };
- panel.append(form);view.append(panel)
-}
 function renderBannerAdmin(view){
- if(!operatorMode()){renderOperatorLogin(view);return}
+ if(!operatorMode()){
+  if(livePublishing()&&operatorSession.enabled===null)view.append(node('p','운영자 로그인 상태를 확인하는 중입니다.','panel'));
+  else location.replace('/operator-login');
+  return
+ }
  const heading=node('div','','topline'),actions=node('div','','loop-admin-actions'),status=node('p');
  status.id='adStatus';status.setAttribute('role','status');
  actions.append(button('글 목록',()=>{location.href=boardLink('')}),button('운영자 로그아웃',async()=>{
@@ -1211,7 +1196,7 @@ function render(){if(playingUrl){URL.revokeObjectURL(playingUrl);playingUrl=unde
  const composing=writing(),accountPage=['#my','#notifications'].includes(location.hash);
  document.body.classList.toggle('is-composing',composing);el('adSlots').hidden=accountPage||composing;document.title=composing?'글쓰기 · LOOP':'루프 (LOOP)';
  if(accountPage){if(livePublishing()&&liveMember.configured===null)view.append(node('p','로그인 상태를 확인하는 중입니다.','panel'));else if(loggedIn)accountViews.open(view,location.hash);else login(location.hash);return}
- if(location.hash==='#operator-login'){if(operatorMode())renderBannerAdmin(view);else renderOperatorLogin(view);return}
+ if(location.hash==='#operator-login'){location.replace('/operator-login');return}
  if(routeManagePost(view)||routeWrite(view)||routePost(view))return;lastViewed='';const cafe=selected();if(location.hash==='#banner-admin'){renderBannerAdmin(view);return}if(['#login','#signup','#lookup','#recover','#reset-password'].includes(location.hash)){loginPage(view,location.hash.slice(1));return}if(cafe)renderCafe(view,cafe);else if(boardPathId(location.pathname)&&!location.hash&&!currentSection())view.append(node('p','게시판을 찾을 수 없습니다.','panel'));else renderDirectory(view)}
 el('home').href=boardLink('');el('account').onclick=()=>login();window.addEventListener('hashchange',()=>{if(el('dialog').open)el('dialog').close();query=new URLSearchParams(location.search).get('q')||'';render();if(operatorMode()&&location.hash==='#banner-admin'&&pendingBannerEditor!==null){const index=pendingBannerEditor;pendingBannerEditor=null;openBannerEditor(index,null)}});window.addEventListener('storage',event=>{if(event.key===sidebarKey){refreshSidebarAd();return}if(event.key===moderationKey){moderation=loadModeration();if(el('dialog').open)el('dialog').close();render();return}const placement=Object.keys(bannerKeys).find(key=>event.key===bannerKeys[key]);if(placement){inventory[placement]=loadBanners(placement);renderBanners();refreshSidebarAd();return}if(event.key!==postKey&&event.key!==cafeKey)return;try{posts=JSON.parse(storage.get(postKey,'{}'));created=JSON.parse(storage.get(cafeKey,'[]'));cafes.splice(0,cafes.length,noticeBoard,...boards,...created,...defaultCafes,...localSamples);if(!el('dialog').open)render()}catch{}});setInterval(()=>{renderBanners();refreshSidebarAd()},1000);render();if(livePublishing()){initLiveMember();refreshPublicPosts();updateOperatorSession();setInterval(refreshPublicPosts,30000)}
 initCategories();

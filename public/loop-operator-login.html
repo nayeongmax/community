@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>운영자 로그인 · LOOP</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; padding: 26px 18px; display: grid; place-items: center; background: #f3f6fb; color: #172842; font: 15px/1.55 system-ui, sans-serif; }
+    main { width: min(100%, 410px); background: white; border: 1px solid #dbe5f2; border-radius: 18px; padding: clamp(23px, 5vw, 34px); }
+    a { text-decoration: none; color: #2055ad; }
+    .brand { color: inherit; font-size: 19px; font-weight: 800; letter-spacing: -.04em; }
+    h1 { margin: 16px 0 22px; font-size: 24px; }
+    form { display: grid; gap: 14px; }
+    label { display: grid; gap: 5px; font-weight: 650; }
+    input, button { min-height: 44px; padding: 9px 12px; border: 1px solid #cad9ed; border-radius: 8px; font: inherit; }
+    button { color: white; background: #2055ad; border-color: #2055ad; font-weight: 700; cursor: pointer; }
+    button:disabled { opacity: .6; cursor: default; }
+    :focus-visible { outline: 2px solid #1f64ce; outline-offset: 2px; }
+    [role="status"] { margin: 0; color: #9c2f36; }
+    [role="status"]:empty { display: none; }
+    .home { display: inline-block; margin-top: 17px; font-size: 14px; }
+  </style>
+  <script type="module" src="/loop-operator-login.mjs"></script>
+</head>
+<body>
+  <main>
+    <a class="brand" href="/loop.html">LOOP</a>
+    <h1>운영자 로그인</h1>
+    <form>
+      <label>운영자 아이디 <input name="username" autocomplete="username" required></label>
+      <label>운영자 비밀번호 <input name="password" type="password" autocomplete="current-password" required></label>
+      <button type="submit" disabled>운영자 로그인</button>
+      <p role="status"></p>
+    </form>
+    <a class="home" href="/loop.html">커뮤니티로 돌아가기</a>
+  </main>
+</body>
+</html>
