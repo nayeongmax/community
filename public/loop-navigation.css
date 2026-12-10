@@ -2,7 +2,6 @@
 .loop-site-header{background:#fff;border-bottom:1px solid var(--loop-nav-line)}
 .loop-site-header>.loop-site-header-inner{width:min(1060px,calc(100% - 32px));margin:auto;min-height:66px;display:flex;gap:clamp(12px,2.2vw,24px);align-items:center;padding:0}
 .loop-site-header :is(a,button){text-decoration:none}
-.loop-header-brand{display:inline-block;font-size:1.25rem;font-weight:800;letter-spacing:-.055em;line-height:1;color:var(--loop-nav-ink);white-space:nowrap}
 .loop-header-categories,.loop-header-actions{display:flex;align-items:center;gap:6px}
 .loop-header-categories{align-self:stretch}
 .loop-header-categories a,.loop-header-actions .loop-header-link{display:inline-flex;align-items:center;white-space:nowrap;padding:7px 11px;border-radius:8px;font-size:.875rem;font-weight:650;color:var(--loop-nav-ink)}

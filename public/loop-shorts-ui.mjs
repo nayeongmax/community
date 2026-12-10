@@ -24,7 +24,7 @@ export function homeShorts({ node, button, openDialog, dialog, sectionId, name }
   const section = node('section','','loop-shorts');
   section.setAttribute('aria-labelledby','loop-shorts-heading');
   const header = node('div','','loop-shorts-head');
-  const heading = node('h2',"TODAY's LOOP");
+  const heading = node('h2',"TODAY'S ÜBERVIA");
   heading.id = 'loop-shorts-heading';
   header.append(heading,node('span',name?name+' · YouTube':'YouTube'));
   const grid = node('div','','loop-shorts-grid');

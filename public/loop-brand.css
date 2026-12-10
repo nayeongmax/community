@@ -1,0 +1,19 @@
+.loop-wordmark {
+  display: inline-block;
+  flex: none;
+  padding: 0.12em 0.05em;
+  color: #244978;
+  font: 950 clamp(1.2rem, 2.5vw, 1.625rem)/1.1 system-ui, sans-serif;
+  letter-spacing: -0.055em;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.loop-wordmark:focus-visible {
+  outline: 2px solid #2563d7;
+  outline-offset: 4px;
+  border-radius: 4px;
+}
+
+.loop-wordmark > .loop-wordmark-first { color: hsl(217 91% 60%); }
+.loop-wordmark > .loop-wordmark-second { color: hsl(37 91% 60%); }

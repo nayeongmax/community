@@ -1,6 +1,6 @@
 /** 사이트 기본 정보 — canonical·사이트맵·RSS 에서 공통으로 쓴다 */
 export const site = {
-  name: process.env.NEXT_PUBLIC_SITE_NAME || '커뮤니티',
+  name: '위버비아',
   /** 배포 도메인. 없으면 상대 경로로 동작한다 */
   url: (process.env.NEXT_PUBLIC_SITE_URL || process.env.URL || 'http://localhost:3000').replace(/\/+$/, ''),
   description:

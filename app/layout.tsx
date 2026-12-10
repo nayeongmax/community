@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { site } from '../lib/site';
 import './globals.css';
+import '../public/loop-brand.css';
 
 const fontFallback = { '--font-noto': '"Noto Sans KR", "Malgun Gothic", "Apple SD Gothic Neo"' } as React.CSSProperties;
 

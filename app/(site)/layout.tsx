@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { site } from '../../lib/site';
+import CommunityWordmark from '../../components/CommunityWordmark';
 import { currentUser, isSiteAdmin } from '../../lib/server/session';
 import { logoutAction } from '../../lib/server/actions';
 import { userEmoji } from '../../lib/emoji';
@@ -15,12 +15,7 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
         <StorageWarning />
         <header className="bg-white border-b border-hair sticky top-0 z-30">
           <div className="max-w-6xl mx-auto px-4 h-14 flex items-center gap-3">
-            <Link href="/community" className="flex items-center gap-2 font-black text-lg shrink-0">
-              <span className="w-8 h-8 rounded-lg bg-ink text-white grid place-items-center text-sm">
-                C
-              </span>
-              <span className="hidden sm:block text-ink">{site.name}</span>
-            </Link>
+            <CommunityWordmark href="/community" />
             <nav className="ml-auto flex items-center gap-1 text-sm font-semibold text-ink-mute">
               <Link href="/explore" className="px-3 py-2 rounded-lg hover:bg-ground hover:text-ink">
                 탐색

@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import CommunityWordmark from '../../../components/CommunityWordmark';
 import { loopOperator } from '../../../public/loop-site-operator.mjs';
 import '../../../public/loop-site-info.css';
 
@@ -19,7 +20,7 @@ export function generateStaticParams() {
 export async function generateMetadata({ params }: Props) {
   const { page } = await params;
   const title = pages.find(([key]) => key === page)?.[1];
-  return { title: title ? { absolute: `${title} · LOOP` } : undefined, alternates: { canonical: `/info/${page}` } };
+  return { title: title ? { absolute: `${title} · 위버비아` } : undefined, alternates: { canonical: `/info/${page}` } };
 }
 
 function ContactLinks() {
@@ -29,13 +30,13 @@ function ContactLinks() {
 function Terms() {
   return <>
     <h2>서비스와 이용 범위</h2>
-    <p>{loopOperator.name}이 운영하는 LOOP는 육아와 부업을 주제로 글과 댓글을 나누는 온라인 커뮤니티입니다. 공개 게시판에서 글·댓글을 작성하고 공감할 수 있으며, 이용 조건은 게시판별로 안내합니다.</p>
+    <p>{loopOperator.name}이 운영하는 위버비아는 육아와 부업을 주제로 글과 댓글을 나누는 온라인 커뮤니티입니다. 공개 게시판에서 글·댓글을 작성하고 공감할 수 있으며, 이용 조건은 게시판별로 안내합니다.</p>
     <h2>게시물의 권리와 공개 범위</h2>
-    <p>게시물의 권리는 작성자에게 있습니다. LOOP는 서비스에 게시물을 표시하고 공유 주소 및 사이트맵을 제공하는 데 필요한 범위에서 공개 게시물을 취급합니다. 검색서비스가 공개 글을 수집할 수 있으며, 삭제 후에도 해당 서비스의 저장본이 일정 기간 보일 수 있습니다.</p>
+    <p>게시물의 권리는 작성자에게 있습니다. 위버비아는 서비스에 게시물을 표시하고 공유 주소 및 사이트맵을 제공하는 데 필요한 범위에서 공개 게시물을 취급합니다. 검색서비스가 공개 글을 수집할 수 있으며, 삭제 후에도 해당 서비스의 저장본이 일정 기간 보일 수 있습니다.</p>
     <h2>이용자의 책임과 게시물 조치</h2>
     <p>다른 사람의 개인정보나 권리를 침해하거나 게시판 이용을 방해하는 내용은 <Link href="/info/guidelines">운영정책</Link>에 따라 게시가 제한되거나 숨김·삭제될 수 있습니다. 조치에 문의하거나 이의를 제기하려면 <Link href="/info/contact">고객센터</Link>를 이용해 주세요.</p>
     <h2>광고와 외부 링크</h2>
-    <p>LOOP는 커뮤니티 운영과 광고 게재를 제공하며 사이트에서 상품을 판매하거나 결제를 받지 않습니다. 광고와 외부 링크를 통해 연결된 거래는 해당 판매자와 이용자 사이에서 이루어집니다. 법령에 따른 책임은 관련 규정을 따릅니다.</p>
+    <p>위버비아는 커뮤니티 운영과 광고 게재를 제공하며 사이트에서 상품을 판매하거나 결제를 받지 않습니다. 광고와 외부 링크를 통해 연결된 거래는 해당 판매자와 이용자 사이에서 이루어집니다. 법령에 따른 책임은 관련 규정을 따릅니다.</p>
     <h2>변경 안내</h2>
     <p>약관이 변경되면 시행일, 주요 변경 내용과 적용 범위를 알립니다. 사전 고지나 동의가 필요한 변경에는 관련 절차를 적용합니다.</p>
   </>;
@@ -56,7 +57,7 @@ function Privacy() {
     <p>쇼츠 추천 카드에는 YouTube 썸네일을 표시합니다. 영상을 선택하면 개인정보 보호 강화 모드의 YouTube 플레이어가 로드되며, 재생에 필요한 접속 및 기기 정보가 YouTube에 전달될 수 있습니다. <a href="https://policies.google.com/privacy?hl=ko">Google 개인정보처리방침</a>에서 자세한 내용을 확인할 수 있습니다.</p>
     <h2>처리위탁과 국외 이전</h2>
     <p>사이트 호스팅과 공개 게시물 저장을 위해 Netlify, Inc.에 처리를 위탁합니다. 공개 글·첨부·댓글과 작성자 확인 및 공감에 필요한 서버 기록은 해당 기능을 이용할 때 네트워크를 통해 미국 오하이오 리전의 Netlify Blobs에 저장됩니다. 이 저장 처리에 적용되는 게시물의 보관 기준은 아래에서 확인할 수 있습니다.</p>
-    <p>수탁 서비스의 개인정보 연락처는 <a href="mailto:privacy@netlify.com">privacy@netlify.com</a>입니다. 저장 위치는 <a href="https://docs.netlify.com/build/data-and-storage/netlify-blobs/#regions">Netlify Blobs 문서</a>에서 확인할 수 있습니다. 국외 저장을 원하지 않으면 공개 글과 댓글의 등록을 하지 않을 수 있으며, 기존 등록 정보의 처리에 관해서는 LOOP 개인정보 문의처로 문의할 수 있습니다.</p>
+    <p>수탁 서비스의 개인정보 연락처는 <a href="mailto:privacy@netlify.com">privacy@netlify.com</a>입니다. 저장 위치는 <a href="https://docs.netlify.com/build/data-and-storage/netlify-blobs/#regions">Netlify Blobs 문서</a>에서 확인할 수 있습니다. 국외 저장을 원하지 않으면 공개 글과 댓글의 등록을 하지 않을 수 있으며, 기존 등록 정보의 처리에 관해서는 위버비아 개인정보 문의처로 문의할 수 있습니다.</p>
     <h2>제3자 제공</h2>
     <p>공개로 작성한 정보는 방문자와 검색서비스가 열람할 수 있습니다. 그 외 개인정보는 정보주체의 동의나 법령상 근거가 있을 때 해당 범위에서 제공할 수 있습니다.</p>
     <h2>보관과 삭제</h2>
@@ -105,7 +106,7 @@ export default async function Page({ params }: Props) {
   const title = pages.find(([key]) => key === page)?.[1];
   if (!title) notFound();
   return <div className="loop-info-shell">
-    <header className="loop-info-nav"><div className="loop-footer-inner"><Link href="/loop.html" aria-label="LOOP 홈">LOOP</Link></div></header>
+    <header className="loop-info-nav"><div className="loop-footer-inner"><CommunityWordmark href="/loop.html" /></div></header>
     <main className="loop-info-main">
       <h1>{title}</h1>
       {(page === 'terms' || page === 'privacy') && <p className="loop-info-note">공개일 {loopOperator.publishedOn}</p>}
