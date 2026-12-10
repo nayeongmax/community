@@ -724,11 +724,10 @@ function bannerActive(banner,now){return Boolean(banner?.image&&placementTime(ba
 function bannerImage(banner){const img=node('img');img.src=banner.image;img.alt=banner.title;return img}
 function placedBanner(banner){const href=safeBannerLink(banner.link),ad=node(href?'a':'div','','banner-ad');if(href){ad.href=href;ad.target='_blank';ad.rel='sponsored noopener noreferrer'}ad.append(bannerImage(banner),node('span','광고','banner-badge'));return ad}
 const bannerRotationMs=10000;
-const newBannerStates=()=>labels.map(()=>({current:null,changedAt:0,slot:null}));
-const rotationByPlacement={home:newBannerStates(),post:newBannerStates()};
-let renderedPlacement;
-function chooseBanner(index,now,placement=bannerPlacement()){
- const state=rotationByPlacement[placement][index],storeKey=bannerKeys[placement],eligible=inventory[placement][index].filter(item=>bannerActive(item,now));if(!eligible.length)return null;
+const postBannerRotation=labels.map(()=>({current:null,changedAt:0,slot:null}));
+let renderedPlacement,renderedHomeBanners;
+function choosePostBanner(index,now){
+ const state=postBannerRotation[index],storeKey=bannerKeys.post,eligible=inventory.post[index].filter(item=>bannerActive(item,now));if(!eligible.length)return null;
  const currentIndex=eligible.findIndex(item=>item.id===state.current?.id);
  if(currentIndex>=0&&(now-state.changedAt<bannerRotationMs||state.slot?.contains(document.activeElement)))return eligible[currentIndex];
  const last=currentIndex>=0?currentIndex:eligible.findIndex(item=>item.id===storage.get(storeKey+'-last-'+index,''));
@@ -736,11 +735,28 @@ function chooseBanner(index,now,placement=bannerPlacement()){
  if(next.id!==state.current?.id){state.changedAt=now;storage.set(storeKey+'-last-'+index,next.id)}
  return next
 }
+function renderHomeBanners(area,now){
+ const [left,right]=inventory.home.map(queue=>queue.filter(item=>bannerActive(item,now)));
+ const banners=[];
+ for(let row=0;row<Math.max(left.length,right.length);row++){
+  if(left[row])banners.push(left[row]);
+  if(right[row])banners.push(right[row]);
+ }
+ if(renderedHomeBanners?.length===banners.length&&banners.every((banner,index)=>banner===renderedHomeBanners[index]))return;
+ renderedHomeBanners=banners;
+ const slots=banners.map(banner=>{const slot=node('div','','banner-slot');slot.append(placedBanner(banner));return slot});
+ if(slots.length%2){
+  const slot=node('div','','banner-slot'),inquiry=node('a','','banner-ad loop-banner-inquiry');
+  inquiry.href='/info/contact';inquiry.append(node('strong','광고 문의'),node('span','배너 게재 문의 →'));slot.append(inquiry);slots.push(slot);
+ }
+ area.replaceChildren(...slots);
+}
 function renderBanners(){
- const area=el('adSlots'),now=Date.now(),placement=bannerPlacement(),rotation=rotationByPlacement[placement];
- if(renderedPlacement!==placement){area.replaceChildren();rotation.forEach(state=>{state.slot=null});renderedPlacement=placement}
+ const area=el('adSlots'),now=Date.now(),placement=bannerPlacement();
+ if(renderedPlacement!==placement){area.replaceChildren();postBannerRotation.forEach(state=>{state.slot=null});renderedHomeBanners=undefined;renderedPlacement=placement}
+ if(placement==='home'){renderHomeBanners(area,now);return}
  labels.forEach((label,index)=>{
- const state=rotation[index],banner=chooseBanner(index,now,placement);
+ const state=postBannerRotation[index],banner=choosePostBanner(index,now);
  if(state.slot&&state.current===banner&&state.operator===operatorMode())return;
  state.operator=operatorMode();
  if(!state.slot){state.slot=node('div','','banner-slot');area.append(state.slot)}
@@ -1098,7 +1114,8 @@ function openBannerEditor(index,id){editByPlacement[adminPlacement][index]=id;op
 function bannerOverview(placement){
  const panel=node('section','','panel ad-overview');
  const grid=node('div','','ad-overview-grid');
- panel.append(node('p',placement==='sidebar'?'노출 기간 중인 배너를 로그인 영역 아래에 한 줄에 하나씩 표시합니다.':'같은 자리에 여러 배너를 추가하면 순서대로 교체됩니다.','sub'));
+ const placementNote={home:'노출 기간 중인 배너를 두 열에 고정 표시합니다. 추가한 배너는 다음 줄에 표시됩니다.',post:'같은 자리에 여러 배너를 추가하면 순서대로 교체됩니다.',sidebar:'노출 기간 중인 배너를 로그인 영역 아래에 한 줄에 하나씩 표시합니다.'};
+ panel.append(node('p',placementNote[placement],'sub'));
  if(placement==='sidebar')grid.append(button('+ 직접 배너 추가',()=>openBannerEditor(0,null),'ad-overview-add'));
  for(const [index,queue] of inventory[placement].entries()){
  const label=placement==='sidebar'?'직접 배너':labels[index];
