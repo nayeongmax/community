@@ -1,6 +1,10 @@
 export const boardPageSize = 20;
 export const galleryPageSize = 16;
 
+export function boardViewMode(layout, preference) {
+  return layout==='gallery'&&preference!=='list'?'gallery':'list';
+}
+
 export function boardHref(id, local = false) {
   if (!id) return local ? '#' : '/loop.html';
   return local ? '#'+encodeURIComponent(id) : '/boards/'+encodeURIComponent(id);

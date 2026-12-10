@@ -18,7 +18,7 @@ import { categoryBoardOptions, categoryCatalog, categorySettings, isCategoryVisi
 import { sampleReplies } from '/loop-sample-replies.mjs';
 import { mountDiscussion } from '/loop-article.js';
 import { liveAuthForm, loadLoopMember, logoutLoopMember, saveLoopMember } from '/loop-auth-ui.mjs';
-import { boardHref, boardPathId, boardPagination, galleryPageSize } from '/loop-board-navigation.mjs';
+import { boardHref, boardPathId, boardPagination, boardViewMode, galleryPageSize } from '/loop-board-navigation.mjs';
 import { managePostBanners, mountPostBanner, operatorRequest } from '/loop-operator-ui.mjs';
 import { discussionMarkup } from '/loop-discussion-markup.mjs';
 import { createAccountViews } from '/loop-account-ui.mjs';
@@ -359,11 +359,27 @@ function renderNoticeStrip(main,notice){
 }
 function boardList(view,board){const section=board?.section||currentSection(),subnav=boardNav(board,section);if(subnav)view.append(subnav);
  if(!board&&!query){const sectionId=section?boardRouteId():null;view.append(homeShorts({node,button,openDialog,dialog:el('dialog'),sectionId,name:section}))}
- const galleryMode=board!==noticeBoard&&pageLayout(board,section)==='gallery';
- const layout=node('div','',loggedIn||galleryMode?'layout layout-full':'layout'),main=node('section','','panel board-list'),head=node('div','','topline');
+ const defaultView=board===noticeBoard?'list':pageLayout(board,section);
+ const activeView=boardViewMode(defaultView,new URLSearchParams(location.search).get('view'));
+ const galleryMode=activeView==='gallery';
+ const layout=node('div','',loggedIn?'layout layout-full':'layout'),main=node('section','','panel board-list'),head=node('div','','topline');
  head.append(node('h1',board?.name||section||'최신 글'));const tools=node('div','','board-tools');
  const write=node('a',board===noticeBoard?'공지사항 작성':'글쓰기','primary write-link');write.href=writeHref(board===noticeBoard?'notice':board?.id||sections.find(([label])=>label===section)?.[1]||'all');
  const search=node('form','','search'),input=node('input');input.type='search';input.value=query;input.placeholder='게시글 제목 검색';input.setAttribute('aria-label','게시글 제목 검색');search.append(input,node('button','검색'));search.onsubmit=event=>{event.preventDefault();query=input.value.trim();history.replaceState(null,'',listPageHref(1));render();el('view').querySelector('input[type=search]')?.focus()};
+ if(defaultView==='gallery'){
+  tools.classList.add('has-view-options');
+  const views=node('div','','board-view-options');views.setAttribute('role','group');views.setAttribute('aria-label','게시판 보기 방식');
+  for(const [id,label] of [['list','목록형'],['gallery','이미지형']]){
+   const choice=button(label,()=>{
+    if(id===activeView)return;
+    const url=new URL(listPageHref(1));
+    if(id===defaultView)url.searchParams.delete('view');else url.searchParams.set('view',id);
+    history.replaceState(null,'',url);render();el('view').querySelector('.board-view-options [aria-pressed="true"]')?.focus()
+   },'',id===activeView);
+   views.append(choice)
+  }
+  tools.append(views)
+ }
  tools.append(search);if(board!==noticeBoard||operatorMode())tools.append(write);head.append(tools);main.append(head);if(operatorMode()){const notice=node('div','','operator-strip');notice.append(node('span','운영자 모드 · 비공개 글 포함'));main.append(notice)}
  const current=timeline(operatorMode()),entries=current.filter(({cafe,entry})=>cafe!==noticeBoard&&(board?boardFor(cafe)===board:!section||boardFor(cafe).section===section)&&(entry.public||member(cafe)||operatorMode())&&entry.title.toLowerCase().includes(query.toLowerCase()));
  const firstPage=Number(new URLSearchParams(location.search).get('page')||1)<=1;
@@ -772,20 +788,9 @@ function metric(icon,label,value){const span=node('span',icon+' '+value,'post-me
 function postRow(cafe,entry,sample=false,pin){const key=sample?'sample:'+cafe.id:postKeyFor(cafe,entry),row=node('a','','row post-row'),line=node('div','','post-row-title'),meta=node('div','','post-row-meta');row.href=entry.remote||entry.preferCanonical?entry.livePath:postRoute(cafe,entry,sample);
  const attachment=attachmentType(cafe,entry,sample);
  if(attachment){
-  const title=node('strong',entry.title),description=node('div','','post-preview-context'),content=node('div','','post-preview-content');
-  const comments=commentCount(key);
-  title.title=entry.title;
-  line.append(title);
-  if(pin==='📌')line.prepend(node('span','📌','post-pin'));
-  if(comments){const badge=node('span','['+comments+']','post-preview-comments');badge.setAttribute('aria-label','댓글 '+comments);line.append(badge)}
-  if(operatorMode()&&entryState(cafe,entry,sample)==='hidden')line.append(node('span','비공개','managed-tag'));
-  description.append(node('span',postNickname(entry.nickname)||'익명'),node('span',boardFor(cafe).name),postTime(entry.createdAt));
-  content.append(line,description);row.classList.add('post-preview-row');
   const preview=renderAttachmentPreview(cafe,entry,sample,attachment,'post-list-preview');
   preview.removeAttribute('aria-hidden');preview.setAttribute('role','img');preview.setAttribute('aria-label',attachment==='video'?'영상 첨부':'사진 첨부');
-  if(pin==='♥')meta.append(metric('♥','좋아요',postLikes({cafe,entry,sample})));
-  meta.append(metric('👁','조회',viewCounts()[key]||0));
-  row.append(preview,content,meta);return row
+  row.classList.add('post-preview-row');row.append(preview)
  }
  line.append(node('span',boardFor(cafe).name,'board-tag'),node('strong',entry.title));
  if(operatorMode()&&entryState(cafe,entry,sample)==='hidden')line.append(node('span','비공개','managed-tag'));

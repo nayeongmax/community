@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { handlerFor } from '../lib/loop-live-publication.mjs';
 import { articleLinks, articleParagraphs, readHashtags } from '../public/loop-post-content.mjs';
-import { boardPagination, galleryPageSize } from '../public/loop-board-navigation.mjs';
+import { boardPagination, boardViewMode, galleryPageSize } from '../public/loop-board-navigation.mjs';
 import { categoryShortsGroups, curatedCategoryShorts, curatedShorts, shortsGroupFor } from '../public/loop-shorts-data.mjs';
 import { categoryDailyShorts, displayShorts } from '../lib/loop-shorts.mjs';
 
@@ -23,6 +23,10 @@ const galleryEntries=Array.from({length:33},(_,index)=>index+1);
 assert.deepEqual(boardPagination(galleryEntries,2,galleryPageSize),{current:2,pages:3,entries:galleryEntries.slice(16,32)});
 assert.deepEqual(boardPagination(galleryEntries,3,galleryPageSize).entries,[33]);
 assert.equal(boardPagination(galleryEntries,1).entries.length,20);
+assert.equal(boardViewMode('gallery',null),'gallery');
+assert.equal(boardViewMode('gallery','list'),'list');
+assert.equal(boardViewMode('gallery','gallery'),'gallery');
+assert.equal(boardViewMode('list','gallery'),'list');
 
 const records = new Map();
 let etag = 0;
