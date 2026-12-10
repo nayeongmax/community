@@ -72,3 +72,12 @@ export function postNickname(value) {
   const name = value.normalize('NFC').trim();
   return name.length <= 24 && !/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(name) ? name : '';
 }
+const wonFormatter = new Intl.NumberFormat('ko-KR');
+
+export function validTradePrice(value) {
+  return Number.isSafeInteger(value) && value >= 0 && value <= 9999999999;
+}
+
+export function tradePriceLabel(value) {
+  return validTradePrice(value) ? wonFormatter.format(value)+'원' : '';
+}

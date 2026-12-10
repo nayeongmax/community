@@ -80,3 +80,4 @@
 .loop-detail .comment-empty { margin: 3px 0; padding: 12px; border-radius: 8px; background: #f5f8fd; color: var(--detail-muted); font-size: 14px; }
 .loop-detail .loop-local-comments { margin-top: 16px; color: var(--detail-muted); }
 .loop-detail .loop-local-comments > summary { cursor: pointer; font-size: 13px; }
+.loop-trade-price { margin: 8px 0 16px; font-size: 1.35rem; font-weight: 800; }

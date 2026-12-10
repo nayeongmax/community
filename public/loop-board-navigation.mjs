@@ -1,8 +1,9 @@
-export const boardPageSize = 20;
+export const boardPageSize = 15;
 export const galleryPageSize = 16;
 
 export function boardViewMode(layout, preference) {
-  return layout==='gallery'&&preference!=='list'?'gallery':'list';
+  if(preference==='gallery'||preference==='list')return preference;
+  return layout==='gallery'||layout==='trade'?'gallery':'list';
 }
 
 export function boardHref(id, local = false) {

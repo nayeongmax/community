@@ -19,5 +19,5 @@ export default (request, context) => {
   const canonical = production ? (process.env.NEXT_PUBLIC_SITE_URL||process.env.URL) : undefined;
   if (production) videoStorage ??= postVideoStorage();
   return handlerFor(getStore({ name, consistency:'strong' }), boardPolicy, canonical, production?(process.env.LOOP_ADMIN_KEY||process.env.LOOP_SHORTS_ADMIN_KEY):undefined,
-    production ? { video: videoStorage, member: hasLoopMember } : undefined)(request);
+    production ? { video: videoStorage, member: hasLoopMember, operatorLogin:process.env.LOOP_ADMIN_USERNAME?.trim()||'admin' } : undefined)(request);
 };

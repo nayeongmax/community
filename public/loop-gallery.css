@@ -64,6 +64,22 @@
   line-height: 1.4;
 }
 
+.board-gallery .gallery-category {
+  display: block;
+  margin-top: 9px;
+  overflow: hidden;
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.board-gallery .gallery-category + .gallery-title { margin-top: 3px; }
+.board-gallery .trade-gallery-link .gallery-media { aspect-ratio: 1; }
+.gallery-price { display: block; margin-top: 3px; font-size: 16px; font-weight: 800; }
+.gallery-price-empty { color: var(--muted); font-size: 13px; font-weight: 500; }
+.post-row-price { color: var(--accent); font-size: 13px; font-weight: 750; flex: none; }
 .board-gallery .gallery-card-controls { margin-top: 6px; }
 
 .board-view-options {
@@ -89,6 +105,48 @@
   font-weight: 700;
 }
 .board-view-options button:focus-visible { outline: 2px solid var(--accent); }
+
+.board-search-toggle {
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  width: 41px;
+  height: 41px;
+  padding: 0;
+  color: var(--ink);
+}
+
+.board-search-toggle[aria-expanded="true"] {
+  color: var(--accent);
+  background: var(--soft);
+}
+
+.board-search-icon {
+  position: relative;
+  width: 13px;
+  height: 13px;
+  margin: -2px 2px 0 0;
+  border: 2px solid currentColor;
+  border-radius: 50%;
+}
+
+.board-search-icon::after {
+  position: absolute;
+  top: 9px;
+  left: 8px;
+  width: 6px;
+  height: 2px;
+  border-radius: 1px;
+  background: currentColor;
+  content: "";
+  transform: rotate(45deg);
+  transform-origin: left center;
+}
+
+.board-list .board-search-form { justify-content: flex-end; margin: 8px 0 12px; }
+.board-list .board-search-form[hidden] { display: none; }
+.board-list .board-search-form input { width: min(100%, 300px); min-width: 0; }
+.board-search-form button { flex: none; }
 
 .board-list .post-row.post-preview-row {
   display: grid;
