@@ -296,6 +296,17 @@ assert.equal(allBanners.banners.length,2);
 assert.equal((await adminCall(allBanners.banners[1].imagePath)).status,404);
 assert.equal((await adminCall(allBanners.banners[0].imagePath,'DELETE',undefined,operatorHeaders)).status,200);
 assert.equal((await (await adminCall(bannerPath)).json()).banners.length,0);
+const directSidebarPath='/api/loop-placements/sidebar';
+const scheduledUntil=Date.now()+60_000;
+assert.equal((await adminCall(directSidebarPath,'PUT',{config:{mode:'off',directEnabled:true}},operatorHeaders)).status,200);
+for(let index=0;index<9;index++){
+  assert.equal((await adminCall(directSidebarPath,'PUT',{...ad,slot:0,index,start:scheduledUntil-120_000,end:scheduledUntil},operatorHeaders)).status,200);
+  assert.equal((await adminCall(bannerPath,'PUT',{...ad,title:'배너 '+index},operatorHeaders)).status,200);
+}
+const directSidebar=await (await adminCall(directSidebarPath)).json();
+assert.equal(directSidebar.config.directEnabled,true);
+assert.equal(directSidebar.slots[0].length,9);
+assert.equal((await (await adminCall(bannerPath)).json()).banners.length,9);
 assert.match((await (await adminCall(detail)).text()),/data-loop-post-banner[\s\S]*data-comment-list/);
 const logoutResult=await adminCall(sessionPath,'DELETE',undefined,operatorHeaders);
 assert.match(logoutResult.headers.get('set-cookie'),/Max-Age=0/);

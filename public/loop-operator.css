@@ -3,6 +3,7 @@
 [data-loop-post-banner]>:is(a,div){display:block;position:relative;overflow:hidden;border-radius:10px;border:1px solid #d9e4f2}
 [data-loop-post-banner] img{display:block;width:100%;height:auto;aspect-ratio:15/4;object-fit:cover}
 [data-loop-post-banner] span{position:absolute;top:6px;right:6px;padding:2px 7px;border-radius:5px;color:white;background:#19283cdb;font-size:.69rem;font-weight:650}
+.sidebar-direct:not(:empty){display:grid;gap:10px}
 .loop-admin-panel{margin:1rem 0}
 .loop-admin-tabs{display:flex;flex-wrap:wrap;gap:8px;margin:.75rem 0}
 .loop-admin-banner-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:10px;margin:1rem 0}
