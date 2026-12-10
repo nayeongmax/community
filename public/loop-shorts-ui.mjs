@@ -1,26 +1,30 @@
-import { curatedShorts, seoulDay, shortsGroups, shortsSlots, youtubeId } from '/loop-shorts-data.mjs';
+import { categoryShortsGroups, curatedCategoryShorts, curatedShorts, seoulDay, shortsGroupFor, shortsSlots, youtubeId } from '/loop-shorts-data.mjs';
 
-let dayRequest;
+const dayRequests=new Map();
 
-function dailyFeed(day) {
+function dailyFeed(day,sectionId) {
+  const key=sectionId||'home';
+  let dayRequest=dayRequests.get(key);
   if (dayRequest?.day !== day || dayRequest.expires <= Date.now()) {
-    const data = fetch('/api/loop-shorts').then(async response => {
+    const data = fetch('/api/loop-shorts'+(sectionId?'?section='+encodeURIComponent(sectionId):'')).then(async response => {
       if (!response.ok) return null;
       const feed = await response.json();
-      return feed.day===day && Array.isArray(feed.items) && feed.items.length===shortsSlots*2
+      return feed.day===day && Array.isArray(feed.items) && (sectionId?feed.items.length<=shortsSlots:feed.items.length===shortsSlots*2)
         && feed.items.every(item=>youtubeId.test(item.id)) ? feed : null;
     }).catch(() => null);
     dayRequest = { day, expires:Date.now()+180000, data };
+    dayRequests.set(key,dayRequest);
   }
   return dayRequest.data;
 }
 
-export function homeShorts({ node, button, openDialog, dialog, group }) {
+export function homeShorts({ node, button, openDialog, dialog, sectionId, name }) {
+  const group=shortsGroupFor(sectionId);
   const day = seoulDay();
   const section = node('section','','loop-shorts');
   section.setAttribute('aria-labelledby','loop-shorts-heading');
   const header = node('div','','loop-shorts-head');
-  const heading = node('h2',group?shortsGroups[group]+' 쇼츠':"TODAY's LOOP");
+  const heading = node('h2',group?name+' 쇼츠':"TODAY's LOOP");
   heading.id = 'loop-shorts-heading';
   header.append(heading,node('span','YouTube'));
   const grid = node('div','','loop-shorts-grid');
@@ -49,7 +53,9 @@ export function homeShorts({ node, button, openDialog, dialog, group }) {
   }
 
   function draw(items) {
-    grid.replaceChildren(...items.filter(item=>!group||item.group===group).map(item => {
+    const selected=items.filter(item=>!group||item.group===group);
+    section.hidden=!selected.length;
+    grid.replaceChildren(...selected.map(item => {
       const card = button('',()=>play(item),'loop-shorts-card');
       const thumbnail = node('div','','loop-shorts-thumb');
       const img = node('img');
@@ -72,22 +78,23 @@ export function homeShorts({ node, button, openDialog, dialog, group }) {
     }));
   }
 
-  const curated = curatedShorts(day);
+  const curated = group?curatedCategoryShorts(day,group,name).slice(0,shortsSlots):curatedShorts(day);
   draw(curated);
-  dailyFeed(day).then(feed => {
-    if (section.isConnected && !dialog.open && feed && feed.items.some((item,index)=>item.promotion||item.id!==curated[index].id)) draw(feed.items);
+  dailyFeed(day,sectionId).then(feed => {
+    if (section.isConnected && !dialog.open && feed?.items.length &&
+        feed.items.some((item,index)=>item.promotion||item.id!==curated[index]?.id)) draw(feed.items);
   });
   return section;
 }
 
-export function manageShorts({ node, button, operatorSession=false }) {
+export function manageShorts({ node, button, operatorSession=false, sections=[] }) {
   const panel=node('section','','panel loop-shorts-admin');
   const form=node('form');
   const status=node('p','','sub');
   status.setAttribute('role','status');
   const cards=node('div','','loop-shorts-admin-grid');
   const fields={};
-  for(const [group,name] of Object.entries(shortsGroups)){
+  for(const [group,name] of Object.entries(categoryShortsGroups(sections))){
     const category=node('fieldset');
     category.append(node('legend',name));
     fields[group]=Array.from({length:shortsSlots},(_,index)=>{
@@ -154,7 +161,7 @@ export function manageShorts({ node, button, operatorSession=false }) {
       });
       const current=await response.json();
       if(!response.ok)throw new Error(current.message);
-      dayRequest=undefined;
+      dayRequests.clear();
       setFields(current);
       status.textContent='홍보 쇼츠를 저장했어요.';
     }catch(error){status.textContent=error.message||'홍보 쇼츠를 저장할 수 없어요.';}
@@ -163,7 +170,7 @@ export function manageShorts({ node, button, operatorSession=false }) {
   form.append(cards);
   if(!operatorSession)form.append(operatorLabel);
   form.append(controls,status);
-  panel.append(node('h2','홍보 쇼츠'),node('p','등록한 영상은 해당 카테고리의 앞에 표시됩니다. 비어 있는 자리는 일일 추천 영상이 채웁니다.','sub'),form);
+  panel.append(node('h2','홍보 쇼츠'),node('p','등록한 영상은 해당 상위 카테고리에 먼저 표시됩니다. 추천 영상이 있으면 빈 자리를 채웁니다.','sub'),form);
   load();
   return panel;
 }

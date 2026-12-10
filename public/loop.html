@@ -358,7 +358,7 @@ function renderNoticeStrip(main,notice){
  main.append(strip)
 }
 function boardList(view,board){const section=board?.section||currentSection(),subnav=boardNav(board,section);if(subnav)view.append(subnav);
- if(!board&&!query&&(!section||section==='육아'||section==='부업'))view.append(homeShorts({node,button,openDialog,dialog:el('dialog'),group:section==='육아'?'parent':section==='부업'?'work':null}));
+ if(!board&&!query){const sectionId=section?boardRouteId():null;view.append(homeShorts({node,button,openDialog,dialog:el('dialog'),sectionId,name:section}))}
  const galleryMode=board!==noticeBoard&&pageLayout(board,section)==='gallery';
  const layout=node('div','',loggedIn||galleryMode?'layout layout-full':'layout'),main=node('section','','panel board-list'),head=node('div','','topline');
  head.append(node('h1',board?.name||section||'최신 글'));const tools=node('div','','board-tools');
@@ -1088,7 +1088,7 @@ function renderBannerAdmin(view){
   panel.append(node('h2','공지사항'),node('p','발행한 공지는 전체 글과 각 게시판의 상단에 표시됩니다.','sub'),noticeActions);
   view.append(panel);return
  }
- if(adminTab==='shorts'){view.append(manageShorts({node,button,operatorSession:true}));return}
+ if(adminTab==='shorts'){view.append(manageShorts({node,button,operatorSession:true,sections:sections.filter(([,id])=>categoryVisible(id))}));return}
  if(adminTab==='categories'){renderCategoryAdmin(view);return}
  const placements=node('div','','tabs placement-tabs');
  for(const [key,label] of [['home','메인 광고'],['post','글 상세 상단 광고'],['sidebar','로그인 아래 광고']])placements.append(button(label,()=>{adminPlacement=key;render()},'',key===adminPlacement));

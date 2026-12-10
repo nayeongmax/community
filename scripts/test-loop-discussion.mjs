@@ -3,6 +3,8 @@ import { createHash } from 'node:crypto';
 import { handlerFor } from '../lib/loop-live-publication.mjs';
 import { articleLinks, articleParagraphs, readHashtags } from '../public/loop-post-content.mjs';
 import { boardPagination, galleryPageSize } from '../public/loop-board-navigation.mjs';
+import { categoryShortsGroups, curatedCategoryShorts, curatedShorts, shortsGroupFor } from '../public/loop-shorts-data.mjs';
+import { categoryDailyShorts, displayShorts } from '../lib/loop-shorts.mjs';
 
 assert.deepEqual(articleParagraphs('첫 문장입니다. 두 번째 문장입니다.'), ['첫 문장입니다.', '두 번째 문장입니다.']);
 assert.deepEqual(articleParagraphs('첫 줄\n1. 두 번째 줄\n\n다음 문단'), ['첫 줄\n1. 두 번째 줄', '다음 문단']);
@@ -10,6 +12,13 @@ assert.deepEqual(readHashtags('#육아, #AI·콘텐츠 #ai·콘텐츠').tags, ['
 assert.ok(readHashtags('#<script>').invalid);
 assert.deepEqual(articleLinks('참고 (https://example.com/글?q=1&x=2).').map(item=>item.href).filter(Boolean),['https://example.com/%EA%B8%80?q=1&x=2']);
 assert.ok(!articleLinks('javascript:alert(1) https://name:password@example.com').some(item=>item.href));
+const shortsDay='2026-12-10';
+const carGroup='section-ce85f7c3-cf34-42a1-8488-763ec1596a8e';
+const shortsTabs=categoryShortsGroups([['육아/여성','parenting'],['자동차',carGroup]]);
+assert.equal(shortsTabs[shortsGroupFor('parenting')],'육아/여성');
+assert.equal(curatedCategoryShorts(shortsDay,'parent',shortsTabs.parent).length,3);
+assert.equal(displayShorts(curatedShorts(shortsDay)).length,6);
+assert.equal(displayShorts(curatedCategoryShorts(shortsDay,carGroup,'자동차'),{},[],{[carGroup]:'자동차'}).length,3);
 const galleryEntries=Array.from({length:33},(_,index)=>index+1);
 assert.deepEqual(boardPagination(galleryEntries,2,galleryPageSize),{current:2,pages:3,entries:galleryEntries.slice(16,32)});
 assert.deepEqual(boardPagination(galleryEntries,3,galleryPageSize).entries,[33]);
@@ -31,6 +40,20 @@ const store = {
   },
 };
 const origin = 'https://loop.example';
+const newGroup='section-612231b2-b764-4991-8dbd-0f4ccc52dfbb';
+const requests=[];
+const shortFixture=async url=>{
+  requests.push(url.searchParams.get('q')||url.pathname);
+  const items=url.pathname.endsWith('/search')?[{id:{videoId:'abcdefghijk'}}]:[{
+    id:'abcdefghijk',snippet:{title:'등산화 끈 묶는 방법 #Shorts',channelTitle:'걷기'},contentDetails:{duration:'PT30S'},status:{privacyStatus:'public',embeddable:true},
+  }];
+  return Response.json({items});
+};
+const hiking={day:shortsDay,group:newGroup,name:'등산'};
+assert.equal((await categoryDailyShorts(store,'test-api-key',hiking,shortFixture))[0].topic,'등산');
+assert.equal((await categoryDailyShorts(store,'test-api-key',hiking,shortFixture))[0].id,'abcdefghijk');
+assert.deepEqual(requests,['등산 쇼츠','/youtube/v3/videos']);
+records.delete('daily-category-shorts/'+newGroup);
 const id = '1ae631e1-8930-4246-ad72-b3348c921136';
 const detail = '/live-posts/'+id;
 const post = '/api/public-posts/'+id;

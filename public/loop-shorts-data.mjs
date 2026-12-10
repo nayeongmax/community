@@ -34,6 +34,30 @@ const videos = [
 export const shortsGroups = { parent:'육아', work:'부업' };
 export const shortsSlots = 3;
 export const youtubeId = /^[a-zA-Z0-9_-]{11}$/;
+const carVideos = [
+  ['enPruCx2pZE','타이어 공기압 확인하기','쓸모한컷'],
+  ['cTgr1iSIs24','평생 정답인 줄 알았던 자동차 관리 오답 6가지','인생알림장'],
+  ['KDwacqHYA40','아이오닉 5 N 최초 공개 하이라이트','현대자동차그룹(HYUNDAI)'],
+  ['0dwh7JBfl5Y','다재다능한 매력, The Kia EV3','현대자동차그룹(HYUNDAI)'],
+  ['_66M2XoeKUg','초보 운전자를 위한 자동차 관리 팁 5가지','사물 탐구 생활'],
+];
+
+export const shortsGroupFor = section => section==='parenting'?'parent':section==='side-work'?'work':section;
+
+export function categoryShortsGroups(sections) {
+  return Object.fromEntries([...Object.entries(shortsGroups), ...sections.map(([name,id])=>[shortsGroupFor(id),name])]);
+}
+
+export function curatedCategoryShorts(day, group, name) {
+  if(Object.hasOwn(shortsGroups,group))return curatedShorts(day).filter(item=>item.group===group);
+  if(!/자동차|차량|모빌리티|국내차|수입차|전기차/.test(name))return [];
+  const dayIndex=Date.parse(day+'T00:00:00Z')/86400000;
+  const first=((dayIndex*shortsSlots)%carVideos.length+carVideos.length)%carVideos.length;
+  return Array.from({length:carVideos.length},(_,index)=>{
+    const [id,title,channel]=carVideos[(first+index)%carVideos.length];
+    return {id,title,channel,group,topic:name};
+  });
+}
 
 export function seoulDay(now = Date.now()) {
   return new Date(now + 9 * 3600000).toISOString().slice(0, 10);
