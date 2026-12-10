@@ -12,9 +12,9 @@ form.addEventListener('submit', async event => {
   status.textContent = '';
   try {
     const session = await operatorRequest('/api/loop-operator', 'POST', {username, key:password});
-    if (!session.active) throw new Error('운영자 로그인을 완료하지 못했습니다.');
+    if (!session.signedIn) throw new Error('운영자 로그인을 완료하지 못했습니다.');
     form.reset();
-    location.replace('/loop.html#banner-admin');
+    location.replace('/loop.html');
   } catch (error) {
     status.textContent = error.message;
     form.elements.password.focus();

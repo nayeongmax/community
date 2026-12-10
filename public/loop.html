@@ -134,7 +134,7 @@ let returnRoute=''; function login(next=location.hash){returnRoute=typeof next==
 // Preview accounts and credentials live only in memory for this page session.
 const demoAccounts=new Map();
 async function verifier(value,salt){const bytes=new TextEncoder().encode(salt+'|'+value);const digest=await crypto.subtle.digest('SHA-256',bytes);return Array.from(new Uint8Array(digest),byte=>byte.toString(16).padStart(2,'0')).join('')}
-function authForm(mode){if(livePublishing())return liveAuthForm({node,button,mode,configured:liveMember.configured,google:liveMember.google,onLogin:acceptLiveMember});const isLogin=mode==='login',signup=mode==='signup',lookup=mode==='lookup',reset=mode==='recover';const form=node('form','','auth'+(isLogin?'':' flow')),status=node('p');status.setAttribute('role','status');
+function authForm(mode){if(livePublishing())return liveAuthForm({node,button,mode,configured:liveMember.configured,google:liveMember.google,onLogin:acceptLiveMember,onOperatorLogin:acceptOperatorLogin});const isLogin=mode==='login',signup=mode==='signup',lookup=mode==='lookup',reset=mode==='recover';const form=node('form','','auth'+(isLogin?'':' flow')),status=node('p');status.setAttribute('role','status');
  function field(label,type,autocomplete){const input=node('input');input.type=type;input.required=true;if(autocomplete)input.autocomplete=autocomplete;const wrap=node('label',label);wrap.append(input);form.append(wrap);return input}
  const id=isLogin||signup||reset?field('아이디','text','username'):null;
  if(id){id.maxLength=24;if(signup)id.pattern='[a-zA-Z0-9_]{4,24}'}
@@ -415,7 +415,7 @@ function boardList(view,board){const section=board?.section||currentSection(),su
  else for(const {cafe,entry,sample} of listing)renderListItem(list,cafe,entry,sample);
  if(listing.length)main.append(list);
  const pages=loading?null:renderPagination(pagination);if(pages)main.append(pages);
- layout.append(main);if(!loggedIn){const side=node('aside','','side'),account=node('section','','panel');account.append(node('h2','로그인'),authForm('login'));if(!livePublishing())account.append(button('체험판 둘러보기',()=>login(''),'preview-sample'));const ad=node('section','','sidebar-placement');ad.id='sidebarAd';side.append(account,ad);layout.append(side)}view.append(layout);refreshSidebarAd()}
+ layout.append(main);if(!loggedIn){const side=node('aside','','side'),account=node('section','','panel');if(operatorSession.signedIn)account.append(node('h2','운영자 계정'),button('운영자 패널',()=>{location.hash='banner-admin'},'primary'));else account.append(node('h2','로그인'),authForm('login'));if(!livePublishing())account.append(button('체험판 둘러보기',()=>login(''),'preview-sample'));const ad=node('section','','sidebar-placement');ad.id='sidebarAd';side.append(account,ad);layout.append(side)}view.append(layout);refreshSidebarAd()}
 function postLikes({cafe,entry,sample}){const entryReactions=readReactions()[sample?'sample:'+cafe.id:postKeyFor(cafe,entry)];return totalReactions(withLegacyReactions(entryReactions?.likes,entryReactions?.likeCounts))}
 function attachmentType(cafe,entry,sample){const key=sample?'sample:'+cafe.id:postKeyFor(cafe,entry);if(!allowed('media:'+key))return '';if(entry.kind==='video'||entry.videoId)return 'video';return entry.kind==='photo'||entry.media||(sample&&cafe.photo)?'photo':''}
 function renderAttachmentPreview(cafe,entry,sample,type,style){
@@ -793,8 +793,20 @@ function renderBannerEditor(index){const placement=adminPlacement,storeKey=banne
  return form}
 const moderationKey='loop-preview-moderation-v1';
 function loadModeration(){try{return JSON.parse(storage.get(moderationKey,'{}'))||{}}catch{return {}}}
-let moderation=loadModeration(),adminTab='body-ads',operatorSession={enabled:null,active:false},checkingOperator;
+let moderation=loadModeration(),adminTab='body-ads',operatorSession={enabled:null,signedIn:false,active:false},checkingOperator;
 function operatorMode(){return operatorSession.active}
+function acceptOperatorLogin(session){
+ operatorSession=session;
+ if(location.hash==='#login')history.replaceState(null,'',returnRoute&&returnRoute!=='#login'?returnRoute:location.pathname+location.search);
+ render()
+}
+async function logoutOperator(){
+ operatorSession=await operatorRequest('/api/loop-operator','DELETE');
+ sharedPosts=sharedPosts.filter(post=>!post.hidden);
+ if(managedCategories){managedCategories=false;await initCategories()}
+ history.replaceState(null,'',location.pathname+location.search);
+ render();refreshPublicPosts();reloadCloudAds()
+}
 async function updateOperatorSession(){
  if(!livePublishing()||checkingOperator)return;
  const previous=operatorSession;
@@ -804,13 +816,14 @@ async function updateOperatorSession(){
   if(operatorSession!==previous)return;
   operatorSession=result;
   const changed=previous.active!==operatorMode();
-  el('adAdmin').hidden=!operatorMode();
+  const signedInChanged=previous.signedIn!==result.signedIn;
+  el('adAdmin').hidden=!result.signedIn;
   if(previous.active&&!operatorMode()){sharedPosts=sharedPosts.filter(post=>!post.hidden);managedCategories=false;await initCategories()}
   const adminRoute=location.hash==='#banner-admin';
-  if((changed&&!writing())||(adminRoute&&previous.enabled!==result.enabled)||(!location.hash&&writePath()==='notice'&&changed))render();
+  if(((changed||signedInChanged)&&!writing())||(adminRoute&&previous.enabled!==result.enabled)||(!location.hash&&writePath()==='notice'&&changed))render();
   if(changed)refreshPublicPosts();
   if(changed||previous.enabled===null)reloadCloudAds()
- }catch{if(previous.enabled===null&&location.hash==='#banner-admin'){operatorSession={enabled:false,active:false};render()}}
+ }catch{if(previous.enabled===null&&location.hash==='#banner-admin'){operatorSession={enabled:false,signedIn:false,active:false};render()}}
  finally{checkingOperator=undefined}
 }
 function allowed(key){return key.startsWith('sample:')?sampleVisible(key.slice(7)):!moderation[key]}
@@ -1092,22 +1105,31 @@ function bannerOverview(placement){
  }
  panel.append(grid);return panel
 }
+function renderOperatorConfirmation(view){
+ const panel=node('section','','panel compose-page'),form=node('form','','form-panel'),label=node('label','운영자 비밀번호'),password=node('input'),status=node('p','','sub'),submit=node('button','확인하고 패널 열기','primary');
+ password.type='password';password.required=true;password.autocomplete='current-password';label.append(password);
+ status.setAttribute('role','status');
+ form.append(label,submit,status);
+ form.onsubmit=async event=>{
+  event.preventDefault();if(submit.disabled)return;submit.disabled=true;
+  try{
+   operatorSession=await operatorRequest('/api/loop-operator','POST',{confirm:true,key:password.value});
+   adminTab='body-ads';render();refreshPublicPosts();reloadCloudAds();
+  }catch(error){status.textContent=error.message;password.focus();submit.disabled=false;updateOperatorSession()}
+ };
+ panel.append(node('h1','운영자 비밀번호 확인'),form);view.append(panel)
+}
 function renderBannerAdmin(view){
  if(!operatorMode()){
   if(livePublishing()&&operatorSession.enabled===null)view.append(node('p','운영자 로그인 상태를 확인하는 중입니다.','panel'));
-  else location.replace('/operator-login');
+  else if(operatorSession.signedIn)renderOperatorConfirmation(view);
+  else login('#banner-admin');
   return
  }
  const heading=node('div','','topline'),actions=node('div','','loop-admin-actions'),status=node('p');
  status.id='adStatus';status.setAttribute('role','status');
  actions.append(button('글 목록',()=>{location.href=boardLink('')}),button('운영자 로그아웃',async()=>{
-  try{
-   await operatorRequest('/api/loop-operator','DELETE');
-   operatorSession={enabled:true,active:false};
-   sharedPosts=sharedPosts.filter(post=>!post.hidden);
-   if(managedCategories){managedCategories=false;await initCategories()}
-   location.hash='';refreshPublicPosts();reloadCloudAds();
-  }catch(error){status.textContent=error.message;}
+  try{await logoutOperator()}catch(error){status.textContent=error.message;}
  }));
  heading.append(node('h1','사이트 운영자 패널'),actions);
  const tabs=node('div','','tabs loop-admin-tabs');
@@ -1144,6 +1166,8 @@ function renderBannerAdmin(view){
  view.append(bannerOverview(adminPlacement));
 }
 el('adAdmin').onclick=()=>{location.hash='banner-admin'};
+const operatorLogoutButton=button('운영자 로그아웃',()=>logoutOperator().catch(error=>window.alert(error.message)),'loop-header-link');
+operatorLogoutButton.hidden=true;el('adAdmin').after(operatorLogoutButton);
 const footerEmail=node('a',loopOperator.email),footerPhone=node('a',loopOperator.phone);
 footerEmail.href='mailto:'+loopOperator.email;footerPhone.href='tel:'+loopOperator.phone;
 el('footerOperator').append(node('strong',loopOperator.name),node('span','사업자등록번호 '+loopOperator.businessNumber),footerEmail,footerPhone);
@@ -1191,7 +1215,7 @@ const accountViews=createAccountViews({header:el('accountTools'),getLocal:localA
 function render(){if(playingUrl){URL.revokeObjectURL(playingUrl);playingUrl=undefined}
  galleryObserver?.disconnect();galleryPreviews.clear();for(const url of galleryObjectUrls)URL.revokeObjectURL(url);galleryObjectUrls.clear();
  if(recoveredPost?.route!==location.hash)recoveredPost=undefined;
- renderBanners();el('account').hidden=loggedIn;el('guestMy').hidden=loggedIn;accountViews.sync();syncHeaderCategories();el('adAdmin').hidden=!operatorMode();const view=el('view');view.replaceChildren();if(editGrant!==location.hash){editGrant=null;editPassword=''}
+ renderBanners();el('account').hidden=loggedIn||operatorSession.signedIn;el('guestMy').hidden=loggedIn||operatorSession.signedIn;accountViews.sync();syncHeaderCategories();el('adAdmin').hidden=!operatorSession.signedIn;operatorLogoutButton.hidden=!operatorSession.signedIn;const view=el('view');view.replaceChildren();if(editGrant!==location.hash){editGrant=null;editPassword=''}
  if(location.hash==='#my/profile')history.replaceState(null,'','#my');
  const composing=writing(),accountPage=['#my','#notifications'].includes(location.hash);
  document.body.classList.toggle('is-composing',composing);el('adSlots').hidden=accountPage||composing;document.title=composing?'글쓰기 · LOOP':'루프 (LOOP)';

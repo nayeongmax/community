@@ -38,13 +38,19 @@ const separateOperator = configuredLoopOperator({
   LOOP_OPERATOR_PASSWORD:'separate-test-password',
 });
 assert.equal(configuredLoopOperator({LOOP_OPERATOR_PASSWORD:'test-password'}).username,'admin');
-const separateLogin = (username,key) => operatorSession(new Request('https://loop.example/api/loop-operator',{
-  method:'POST',headers:{Origin:'https://loop.example','Content-Type':'application/json'},body:JSON.stringify({username,key}),
+const separateLogin = (input,cookie='') => operatorSession(new Request('https://loop.example/api/loop-operator',{
+  method:'POST',headers:{Origin:'https://loop.example','Content-Type':'application/json',Cookie:cookie},body:JSON.stringify(input),
 }),separateOperator.secret,separateOperator.username,separateOperator.password);
-assert.equal((await separateLogin('admin','old-test-key')).status,403);
-assert.equal((await separateLogin('test-operator','old-test-key')).status,403);
-const separateSession = await separateLogin('test-operator','separate-test-password');
-assert.equal(separateSession.status,200);
+assert.equal((await separateLogin({username:'admin',key:'old-test-key'})).status,403);
+assert.equal((await separateLogin({username:'test-operator',key:'old-test-key'})).status,403);
+assert.equal((await separateLogin({confirm:true,key:'separate-test-password'})).status,401);
+const pendingSession=await separateLogin({username:'test-operator',key:'separate-test-password'});
+assert.deepEqual(await pendingSession.json(),{enabled:true,signedIn:true,active:false});
+const pendingCookie=pendingSession.headers.get('Set-Cookie').split(';')[0];
+assert.equal(isLoopOperator(new Request('https://loop.example',{headers:{Cookie:pendingCookie}}),separateOperator.secret),false);
+assert.equal((await separateLogin({confirm:true,key:'old-test-key'},pendingCookie)).status,403);
+const separateSession=await separateLogin({confirm:true,key:'separate-test-password'},pendingCookie);
+assert.deepEqual(await separateSession.json(),{enabled:true,signedIn:true,active:true});
 const separateCookie = separateSession.headers.get('Set-Cookie').split(';')[0];
 assert.equal(isLoopOperator(new Request('https://loop.example',{headers:{Cookie:separateCookie}}),separateOperator.secret),true);
 assert.equal(isLoopOperator(new Request('https://loop.example',{headers:{Cookie:separateCookie}}),'old-test-key'),false);
@@ -233,13 +239,16 @@ function adminCall(path, method='GET', body, headers={}) {
 const sessionPath='/api/loop-operator';
 const bannerPath='/api/loop-post-banners';
 const moderation=post+'?status=hidden';
-assert.deepEqual(await (await adminCall(sessionPath)).json(),{enabled:true,active:false});
+assert.deepEqual(await (await adminCall(sessionPath)).json(),{enabled:true,signedIn:false,active:false});
 assert.equal((await adminCall(sessionPath,'POST',{key:'wrong'})).status,403);
 assert.equal((await adminCall(moderation,'PATCH')).status,403);
 assert.equal((await adminCall(bannerPath+'?manage=1')).status,403);
 assert.equal((await adminCall(sessionPath,'POST',{key:operatorSecret})).status,403);
 assert.equal((await adminCall(sessionPath,'POST',{username:'member',key:operatorSecret})).status,403);
-const session=await adminCall(sessionPath,'POST',{username:'admin',key:operatorSecret});
+const operatorLoginResult=await adminCall(sessionPath,'POST',{username:'admin',key:operatorSecret});
+const signedInHeaders={Cookie:operatorLoginResult.headers.get('Set-Cookie').split(';')[0]};
+assert.equal((await adminCall(bannerPath+'?manage=1','GET',undefined,signedInHeaders)).status,403);
+const session=await adminCall(sessionPath,'POST',{confirm:true,key:operatorSecret},signedInHeaders);
 const sessionCookie=session.headers.get('set-cookie');
 assert.match(sessionCookie,/__Host-loop-operator=.*; Path=\/; Secure; HttpOnly; SameSite=Strict/);
 const operatorHeaders={ Cookie:sessionCookie.split(';')[0] };
