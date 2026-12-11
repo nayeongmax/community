@@ -6,7 +6,7 @@ import { boardPagination, boardViewMode, galleryPageSize } from '../public/loop-
 import { configuredLoopOperator, isLoopOperator, operatorSession } from '../lib/loop-operator.mjs';
 import { categoryShortsGroups, curatedCategoryShorts, curatedShorts, shortsGroupFor } from '../public/loop-shorts-data.mjs';
 import { categoryDailyShorts, displayShorts } from '../lib/loop-shorts.mjs';
-import { randomPostSchedule } from '../lib/loop-post-schedule.mjs';
+import { exactPostSchedule } from '../lib/loop-post-schedule.mjs';
 
 assert.deepEqual(articleParagraphs('첫 문장입니다. 두 번째 문장입니다.'), ['첫 문장입니다.', '두 번째 문장입니다.']);
 assert.deepEqual(articleParagraphs('첫 줄\n1. 두 번째 줄\n\n다음 문단'), ['첫 줄\n1. 두 번째 줄', '다음 문단']);
@@ -413,16 +413,18 @@ assert.equal((await videoCall(videoAPI)).status,404);
 console.log('Direct video publishing, separate browser playback, member access, and attachment removal verified.');
 
 const fixedTime=Date.parse('2026-12-10T03:00:00Z');
-assert.equal(randomPostSchedule({date:'2026-12-10',period:'am'},fixedTime),null);
-assert.equal(randomPostSchedule({date:'2026-02-30',period:'pm'},fixedTime),null);
-const lateWindow=randomPostSchedule({date:'2026-12-10',period:'pm'},fixedTime);
-assert.ok(lateWindow.publishAt>fixedTime&&lateWindow.publishAt<Date.parse('2026-12-10T15:00:00Z'));
+assert.equal(exactPostSchedule({date:'2026-12-10',time:'11:59'},fixedTime),null);
+assert.equal(exactPostSchedule({date:'2026-12-10',time:'12:00'},fixedTime),null);
+assert.equal(exactPostSchedule({date:'2026-02-30',time:'13:30'},fixedTime),null);
+assert.equal(exactPostSchedule({date:'2026-12-10',time:'24:00'},fixedTime),null);
+assert.equal(exactPostSchedule({date:'2026-12-10',time:'12:35'},fixedTime).publishAt,Date.parse('2026-12-10T03:35:00Z'));
+assert.equal(exactPostSchedule({date:'2026-12-11',time:'00:00'},fixedTime).publishAt,Date.parse('2026-12-10T15:00:00Z'));
 const tomorrow=new Date(Date.now()+33*3600000).toISOString().slice(0,10);
 const scheduledId='774583b3-aa30-45d3-9875-61eebb9fab2e';
 const scheduledPost='/api/public-posts/'+scheduledId;
 const scheduledArticle='/live-posts/'+scheduledId;
 const queue='/api/loop-scheduled-posts';
-const scheduleInput={boardId:'work-talk',title:'예약 글',body:'예약된 사진과 영상',photo:image,schedule:{date:tomorrow,period:'am'}};
+const scheduleInput={boardId:'work-talk',title:'예약 글',body:'예약된 사진과 영상',photo:image,schedule:{date:tomorrow,time:'10:35'}};
 const scheduledHeaders={...operatorHeaders,'X-Loop-Edit-Token':'d'.repeat(64)};
 assert.equal((await videoCall(scheduledPost,'PUT',scheduleInput,videoHeaders)).status,403);
 assert.equal((await videoCall(scheduledPost,'PUT',scheduleInput,signedInHeaders)).status,400);
@@ -433,6 +435,7 @@ const scheduledResponse=await videoCall(scheduledPost,'PUT',{...scheduleInput,vi
 assert.equal(scheduledResponse.status,201);
 const planned=await scheduledResponse.json();
 assert.equal(planned.createdAt,planned.publishAt);
+assert.equal(planned.publishAt,Date.parse(tomorrow+'T10:35:00+09:00'));
 assert.match(planned.nickname,/\d{2}$/);
 assert.equal((await videoCall(scheduledArticle)).status,404);
 assert.equal((await videoCall(scheduledPost+'/photo')).status,404);

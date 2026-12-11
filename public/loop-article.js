@@ -1,6 +1,25 @@
 import { mountPostBanner } from '/loop-operator-ui.mjs';
 import { rememberActivity } from '/loop-account-ui.mjs';
 
+export function commentComposer(field, submit, label, placeholder) {
+  const row = document.createElement('div');
+  row.className = 'comment-composer';
+  field.setAttribute('aria-label', label);
+  field.placeholder = placeholder;
+  submit.type = 'submit';
+  submit.className = 'comment-send';
+  submit.setAttribute('aria-label', submit.textContent);
+  submit.title = submit.textContent + ' (Ctrl+Enter)';
+  submit.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 2 9.5 14.5M22 2l-7 20-5.5-7.5L2 9l20-7Z"/></svg>';
+  field.addEventListener('keydown', event => {
+    if (event.key !== 'Enter' || !(event.ctrlKey || event.metaKey) || event.isComposing) return;
+    event.preventDefault();
+    if (!submit.disabled && !event.repeat) field.form?.requestSubmit(submit);
+  });
+  row.append(field, submit);
+  return row;
+}
+
 export function mountDiscussion(article, endpoint, initializeSession = false) {
   const status = article.querySelector('.loop-feedback');
   const list = article.querySelector('[data-comment-list]');
@@ -97,19 +116,16 @@ export function mountDiscussion(article, endpoint, initializeSession = false) {
     if (password) form.append(password.label);
     const feedback = element('p', '', 'loop-feedback');
     feedback.setAttribute('role', 'status');
-    const label = element('label', editing ? '댓글 수정' : parent ? '답글 쓰기' : '댓글 쓰기');
+    const label = editing ? '댓글 수정' : parent ? '답글 쓰기' : '댓글 쓰기';
     const field = element('textarea');
     field.rows = 2;
     field.maxLength = 800;
     field.required = true;
     field.value = editing?.body || '';
-    label.append(field);
-    const submit = element('button', editing ? '저장' : parent ? '답글 등록' : '댓글 등록', 'primary');
-    submit.type = 'submit';
-    const controls = element('div', '', 'comment-actions');
-    controls.append(submit);
-    if (parent || editing) controls.append(button('취소', () => form.remove(), 'comment-action'));
-    form.append(label, controls, feedback);
+    const submit = element('button', editing ? '수정 저장' : parent ? '답글 등록' : '댓글 등록');
+    form.append(commentComposer(field, submit, label, parent ? '답글을 남겨주세요.' : '댓글을 남겨주세요.'));
+    if (parent || editing) form.append(button('취소', () => form.remove(), 'comment-action'));
+    form.append(feedback);
     form.addEventListener('submit', event => {
       event.preventDefault();
       if (!field.value.trim()) {
@@ -166,7 +182,7 @@ export function mountDiscussion(article, endpoint, initializeSession = false) {
             if (confirm('이 댓글을 삭제할까요?')) change({ type: 'delete', id: comment.id }, drawComments);
             return;
           }
-          card.querySelector('form')?.remove();
+          card.querySelector(':scope > form')?.remove();
           const form = element('form', '', 'comment-form');
           const {label,input} = passwordField(true);
           const submit = element('button', '삭제 확인', 'primary');
@@ -184,7 +200,7 @@ export function mountDiscussion(article, endpoint, initializeSession = false) {
     }
     if (actions.childElementCount) card.append(actions);
     function openEditor(options) {
-      card.querySelector('form')?.remove();
+      card.querySelector(':scope > form')?.remove();
       const editor = commentForm(options);
       card.append(editor.form);
       editor.field.focus();
@@ -208,7 +224,15 @@ export function mountDiscussion(article, endpoint, initializeSession = false) {
     for (const root of roots) {
       const children = replies.get(root.id) || [];
       if (root.deleted && !children.length) continue;
-      list.append(commentCard(root), ...children.map(commentCard));
+      const thread = commentCard(root);
+      if (children.length) {
+        const branch = element('div', '', 'comment-replies');
+        branch.setAttribute('role', 'group');
+        branch.setAttribute('aria-label', '답글');
+        branch.append(...children.map(commentCard));
+        thread.append(branch);
+      }
+      list.append(thread);
     }
     if (!list.childElementCount) list.append(element('p', '아직 댓글이 없습니다.', 'comment-empty'));
   }

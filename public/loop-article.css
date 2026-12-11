@@ -60,7 +60,9 @@
 .loop-detail .loop-comments-heading select { padding: 4px 6px; }
 .loop-detail .comment-list { display: grid; gap: 10px; margin: 0; }
 .loop-detail .comment { padding: 14px; border: 1px solid var(--detail-line); border-radius: 12px; background: white; }
-.loop-detail .comment.reply { margin-inline-start: clamp(12px, 4vw, 35px); border: 1px solid var(--detail-line); border-inline-start: 3px solid #c5d9f8; background: #f8fbff; }
+.loop-detail .comment-replies { margin-block-start: 12px; padding-inline-start: clamp(12px, 3vw, 30px); border-inline-start: 2px solid #e0eafb; }
+.loop-detail .comment.reply { padding: 10px 0; border: 0; border-radius: 0; background: transparent; }
+.loop-detail .comment.reply + .comment.reply { border-top: 1px solid var(--detail-line); }
 .loop-detail .comment-head { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; margin-bottom: 7px; }
 .loop-detail .comment-head .desc { flex: 1; display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; margin: 0; color: var(--detail-muted); font-size: 13px; }
 .loop-detail .comment-head .desc strong { color: var(--detail-ink); overflow-wrap: anywhere; }
@@ -77,6 +79,11 @@
 .loop-detail .comment-form textarea { min-height: 64px; resize: vertical; }
 .loop-detail .comment-form button { justify-self: start; font-size: 13px; }
 .loop-detail .comment-form .primary { background: var(--detail-accent); color: white; border-color: var(--detail-accent); }
+.loop-detail .comment-composer { display: flex; min-width: 0; align-items: center; gap: 8px; }
+.loop-detail .comment-composer textarea { min-width: 0; min-height: 46px; padding: 10px 14px; border-radius: 18px; background: #f2f6fc; }
+.loop-detail .comment-send { display: grid; flex: 0 0 44px; height: 44px; place-items: center; padding: 0; border-radius: 50%; color: white; background: var(--detail-accent); }
+.loop-detail .comment-send:hover { background: #1749a1; }
+.loop-detail .comment-send:disabled { opacity: .6; cursor: wait; }
 .loop-detail .comment-empty { margin: 3px 0; padding: 12px; border-radius: 8px; background: #f5f8fd; color: var(--detail-muted); font-size: 14px; }
 .loop-detail .loop-local-comments { margin-top: 16px; color: var(--detail-muted); }
 .loop-detail .loop-local-comments > summary { cursor: pointer; font-size: 13px; }
