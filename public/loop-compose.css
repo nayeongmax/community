@@ -94,23 +94,91 @@ body .compose-page {
 }
 .post-editor-body:empty::before { content: attr(data-placeholder); color: var(--muted); pointer-events: none; }
 .compose-page .form-panel textarea[hidden] { display: none; }
-.post-image-size { display: grid; justify-items: start; gap: 10px; min-width: 0; }
-.post-image-size[hidden] { display: none; }
-.post-image-preview { position: relative; max-width: 100%; }
-.post-image-preview img { display: block; width: 100%; height: auto; border-radius: 10px; }
-.post-image-preview .post-image-resize {
-  position: absolute;
-  right: 6px;
-  bottom: 6px;
-  border: 1px solid #fff;
-  border-radius: 50%;
-  background: #2058bf;
-  color: #fff;
-  width: 36px;
-  height: 36px;
+.post-editor-palette {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  padding: 0 9px;
+  border-inline: 1px solid var(--line);
+}
+.post-editor-tools .post-editor-swatch {
+  min-width: 0;
+  min-height: 0;
+  width: 22px;
+  height: 22px;
   padding: 0;
+  border: 1px solid #bac9de;
+  border-radius: 50%;
+  background: var(--swatch);
+}
+.post-editor-swatch:last-child { background: linear-gradient(135deg, #fff 46%, #c16277 47% 53%, #fff 54%); }
+.post-editor-swatch:hover { box-shadow: 0 0 0 2px #dce8fa; }
+.post-editor-tools input[hidden], .post-editor-tools button[hidden] { display: none; }
+.post-editor-media { position: relative; padding: 8px 0; }
+.post-editor-media-frame {
+  position: relative;
+  width: fit-content;
+  max-width: 100%;
+}
+.post-editor-media img, .post-editor-media video {
+  display: block;
+  max-width: 100%;
+  width: 100%;
+  height: auto;
+  border-radius: 10px;
+}
+.post-editor-media video { background: #111827; max-height: 420px; }
+.post-editor-media-actions {
+  position: absolute;
+  display: flex;
+  gap: 5px;
+  top: 7px;
+  right: 7px;
+}
+.post-editor-media-actions button, .post-editor-media .post-image-resize {
+  width: 32px;
+  height: 32px;
+  min-width: 0;
+  padding: 0;
+  border: 1px solid #ffffff90;
+  border-radius: 50%;
+  background: #172746e8;
+  color: #fff;
+}
+.post-editor-media-actions button[draggable] { cursor: grab; }
+.post-editor-media .post-image-resize {
+  position: absolute;
+  bottom: 7px;
+  right: 7px;
   touch-action: none;
   cursor: nwse-resize;
 }
-.post-image-size input[type="range"] { width: min(100%, 360px); accent-color: var(--accent); }
-.post-image-size output { color: var(--muted); font-size: 13px; }
+.media-drop-before { box-shadow: 0 -3px #3f77db; }
+.media-drop-after { box-shadow: 0 3px #3f77db; }
+.compose-tags { display: grid; gap: 8px; }
+.compose-tags label { margin: 0; display: flex; gap: 9px; align-items: baseline; }
+.compose-tags label span { font-size: 12px; font-weight: 400; color: var(--muted); }
+.compose-tags-input { display: flex; gap: 8px; }
+.compose-tags .compose-tags-input input { flex: 1; width: 0; min-width: 0; margin: 0; border-radius: 14px; background: #f3f7fd; }
+.compose-tags-input button { flex: 0 0 42px; padding: 0; border-radius: 14px; color: var(--accent); background: var(--soft); font-size: 20px; }
+.compose-tags-input button:disabled { opacity: .55; }
+.compose-tag-list { display: flex; flex-wrap: wrap; list-style: none; gap: 6px; margin: 0; padding: 0; }
+.compose-tag-list li { display: inline-flex; align-items: center; gap: 4px; border-radius: 999px; background: #eaf2ff; color: #2058bf; padding: 3px 4px 3px 10px; font-size: 13px; }
+.compose-tag-list button { border: 0; width: 25px; height: 25px; padding: 0; background: transparent; color: inherit; font-size: 15px; }
+.compose-tag-error { margin: 0; color: #a03242; font-size: 13px; }
+.compose-tag-error:empty, .compose-tag-list:empty { display: none; }
+.post-editor-media-directions {
+  position: absolute;
+  z-index: 1;
+  right: 0;
+  top: 38px;
+  display: grid;
+  gap: 3px;
+  width: max-content;
+  padding: 4px;
+  border-radius: 8px;
+  background: #172746;
+}
+.post-editor-media-directions[hidden] { display: none; }
+.post-editor-media-directions button { width: auto; padding: 0 9px; border: 0; border-radius: 4px; font: inherit; font-size: 13px; }
+.post-editor-media-directions button:hover { background: #30517c; }

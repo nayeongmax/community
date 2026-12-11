@@ -389,6 +389,22 @@ assert.equal((await videoCall(videoAPI)).headers.get('location'),'https://storag
 assert.match(await (await videoCall(videoArticle)).text(),/<video class="attach" controls/);
 assert.equal((await videoCall(videoPost,'PUT',{...videoInput,body:'참고 https://example.com/?a=1&b=2.'},videoHeaders)).status,200);
 assert.match(await (await videoCall(videoArticle)).text(),/href="https:\/\/example\.com\/\?a=1&amp;b=2" target="_blank" rel="ugc noopener noreferrer"/);
+const photoData='data:image/png;base64,iVBORw0KGgo=';
+const inlineFormat=[
+  {align:'left',runs:[{text:'첫 문단',background:'#d6edff'}]},
+  {media:'photo'},
+  {align:'left',runs:[{text:'두 번째 문단'}]},
+  {media:'video'},
+  {align:'left',runs:[{text:'마지막 문단'}]},
+];
+const inlineInput={...videoInput,photo:photoData,photoWidth:280,body:'첫 문단\n두 번째 문단\n마지막 문단',format:inlineFormat,tags:['드라이브']};
+assert.equal((await videoCall(videoPost,'PUT',inlineInput,videoHeaders)).status,200);
+const inlinePage=await (await videoCall(videoArticle)).text();
+assert.match(inlinePage,/background-color:#d6edff">첫 문단[\s\S]*width="280"[\s\S]*두 번째 문단[\s\S]*<video class="attach"[\s\S]*마지막 문단/);
+assert.equal((inlinePage.match(/class="attach"/g)||[]).length,2);
+assert.match(inlinePage,/<li>#드라이브<\/li>/);
+assert.equal((await videoCall(videoPost,'PUT',{...inlineInput,photo:''},videoHeaders)).status,400);
+assert.equal((await videoCall(videoPost,'PUT',{...inlineInput,format:[...inlineFormat,{media:'video'}]},videoHeaders)).status,400);
 const publicVideoList = (await (await videoCall('/api/public-posts')).json()).posts;
 assert.equal(publicVideoList.find(item=>item.id===videoId).kind,'video');
 assert.equal(publicVideoList.find(item=>item.id===videoId).preview,videoAPI);
@@ -444,6 +460,8 @@ assert.match(planned.nickname,/\d{2}$/);
 assert.equal((await videoCall(scheduledArticle)).status,404);
 assert.equal((await videoCall(scheduledPost+'/photo')).status,404);
 assert.equal((await videoCall(scheduledPost+'/video')).status,404);
+assert.equal((await videoCall(scheduledPost+'/video?scheduled=1')).status,404);
+assert.equal((await videoCall(scheduledPost+'/video?scheduled=1','GET',null,operatorHeaders)).status,302);
 assert.equal((await videoCall(scheduledPost+'/discussion')).status,404);
 assert.ok(!(await (await videoCall('/live-sitemap.xml')).text()).includes(scheduledId));
 assert.ok(!(await (await videoCall('/api/public-posts')).json()).posts.some(item=>item.id===scheduledId));

@@ -1,3 +1,4 @@
+import { maxHashtags, readHashtags } from './loop-post-content.mjs';
 import { formattedText, normalizePostFormat, photoWidth, postAlignments, postFormatMarkup, postHighlights, postSizes } from './loop-post-format.mjs';
 
 const fontChoices = [12, 14, 16, 18, 24, 28, 32];
@@ -14,6 +15,12 @@ function formatFromEditor(editor) {
         continue;
       }
       if (!(child instanceof HTMLElement)) continue;
+      if (child.dataset.postMedia) {
+        if (!current.runs.length && blocks.at(-1) === current) blocks.pop();
+        blocks.push({media:child.dataset.postMedia});
+        line(align);
+        continue;
+      }
       const tag = child.tagName;
       if (tag === 'BR') {
         if (parent.childNodes.length > 1 || parent === editor) line(align);
@@ -31,7 +38,7 @@ function formatFromEditor(editor) {
       const nextAlign = postAlignments.includes(style.textAlign || child.getAttribute('align'))
         ? (style.textAlign || child.getAttribute('align')) : align;
       if (['DIV','P'].includes(tag)) {
-        if (current.runs.length || child.previousSibling) line(nextAlign);
+        if (current.runs.length || (child.previousSibling && !child.previousSibling.dataset?.postMedia)) line(nextAlign);
         else current.align = nextAlign;
         visit(child, marks, nextAlign);
       } else visit(child, marks, nextAlign);
@@ -41,7 +48,7 @@ function formatFromEditor(editor) {
   return normalizePostFormat(blocks);
 }
 
-export function mountPostEditor({ node, textarea, initial }) {
+export function mountPostEditor({ node, textarea, initial, assets, onError, trade }) {
   const wrapper = node('div','','post-editor'), toolbar = node('div','','post-editor-tools');
   const editor = node('div','','post-editor-body');
   editor.contentEditable = 'true';
@@ -49,8 +56,163 @@ export function mountPostEditor({ node, textarea, initial }) {
   editor.setAttribute('aria-label','내용');
   editor.setAttribute('aria-multiline','true');
   editor.dataset.placeholder = textarea.placeholder;
-  if (initial) editor.innerHTML = postFormatMarkup(initial, false);
-  else editor.textContent = textarea.value;
+  const media = new Map();
+  const mediaNames = {photo:'사진',video:'동영상'};
+  function paragraph(text='') {
+    const line=node('div',text);
+    if(!text)line.append(node('br'));
+    return line;
+  }
+  if (initial) editor.innerHTML = postFormatMarkup(initial, false, kind=>'<div data-post-media="'+kind+'"></div>');
+  else if(textarea.value)editor.append(...textarea.value.split('\n').map(paragraph));
+  let dragBlock, dropTarget;
+
+  function insertAt(block, savedRange) {
+    const range = savedRange?.cloneRange();
+    const anchor = range?.startContainer;
+    if (!anchor || !editor.contains(anchor) || block.contains(anchor)) {
+      if(!block.isConnected) editor.append(block);
+      return;
+    }
+    if (anchor === editor) {
+      editor.insertBefore(block,editor.childNodes[range.startOffset]||null);
+      return;
+    }
+    let line = anchor.nodeType===Node.ELEMENT_NODE?anchor:anchor.parentNode;
+    while (line.parentNode !== editor) line=line.parentNode;
+    if (line.dataset?.postMedia) { line.after(block); return; }
+    if(line.nodeType===Node.TEXT_NODE) {
+      line.after(line.splitText(range.startOffset));
+      line.after(block);
+      return;
+    }
+    const after = line.cloneNode(false);
+    range.collapse(true);
+    range.setEnd(line,line.childNodes.length);
+    after.append(range.extractContents());
+    if (after.textContent) line.after(block,after);
+    else line.after(block);
+    if (!line.textContent) line.remove();
+  }
+
+  function mediaBlock(kind, asset, placeholder) {
+    const previous=media.get(kind);
+    const block=node('div','','post-editor-media');
+    block.contentEditable='false';block.dataset.postMedia=kind;
+    const frame=node('div','','post-editor-media-frame');
+    const player=node(kind==='photo'?'img':'video');
+    player.draggable=false;
+    if(kind==='photo')player.alt='첨부 이미지';
+    else {player.controls=true;player.playsInline=true;player.preload='metadata';}
+    const src=asset.file?URL.createObjectURL(asset.file):asset.src;
+    if(src)player.src=src;
+    frame.append(player);
+    block.append(frame);
+    const actions=node('div','','post-editor-media-actions');
+    const move=node('button','↕'),remove=node('button','×');
+    for(const button of [move,remove])button.type='button';
+    move.draggable=true;move.title=mediaNames[kind]+' 이동';move.setAttribute('aria-label',move.title);
+    move.onpointerdown=()=>remember();
+    move.ondragstart=event=>{dragBlock=block;event.dataTransfer.setData('text/plain',kind);event.dataTransfer.effectAllowed='move';};
+    move.ondragend=()=>{dragBlock=null;clearDrop();};
+    function shift(up) {
+      if(up)block.previousElementSibling?.before(block);
+      else block.nextElementSibling?.after(block);
+      move.focus();
+    }
+    const directions=node('div','','post-editor-media-directions');
+    directions.hidden=true;
+    move.setAttribute('aria-expanded','false');
+    move.onclick=()=>{
+      directions.hidden=!directions.hidden;
+      move.setAttribute('aria-expanded',String(!directions.hidden));
+    };
+    for(const [label,up] of [['위로 이동',true],['아래로 이동',false]]){
+      const direction=node('button',label);direction.type='button';
+      direction.onclick=()=>{shift(up);directions.hidden=true;move.setAttribute('aria-expanded','false');};
+      directions.append(direction);
+    }
+    move.onkeydown=event=>{
+      if(!['ArrowUp','ArrowDown'].includes(event.key))return;
+      event.preventDefault();shift(event.key==='ArrowUp');
+    };
+    remove.title=mediaNames[kind]+' 삭제';remove.setAttribute('aria-label',remove.title);
+    remove.onclick=()=>{if(asset.file)URL.revokeObjectURL(src);media.delete(kind);block.remove();editor.focus();remember();};
+    actions.append(move,remove,directions); frame.append(actions);
+    if(kind==='photo'){
+      const handle=node('button','↘','post-image-resize');
+      handle.type='button';handle.setAttribute('aria-label','이미지 크기 조절');
+      let drag;
+      function resize(value) {
+        asset.width=Math.max(80,Math.min(1200,Math.round(value)));
+        frame.style.width=asset.width+'px';
+        handle.title=asset.width+'px';
+      }
+      if(photoWidth(asset.width))resize(asset.width);
+      handle.onpointerdown=event=>{
+        if(event.button!==0)return;
+        event.preventDefault();
+        drag={x:event.clientX,width:frame.getBoundingClientRect().width};
+        handle.setPointerCapture(event.pointerId);
+      };
+      handle.onpointermove=event=>{if(drag)resize(Math.min(editor.clientWidth,drag.width+event.clientX-drag.x));};
+      handle.onlostpointercapture=()=>{drag=null;};
+      handle.onkeydown=event=>{
+        if(!['ArrowLeft','ArrowRight'].includes(event.key))return;
+        event.preventDefault();resize(frame.getBoundingClientRect().width+(event.key==='ArrowRight'?10:-10));
+      };
+      frame.append(handle);
+    }
+    if(previous?.file)URL.revokeObjectURL(previous.url);
+    Object.assign(asset,{url:src,block});
+    media.set(kind,asset);
+    if(placeholder)placeholder.replaceWith(block);
+    else {
+      insertAt(block,priorSelection);
+      previous?.block.remove();
+      if(!block.nextSibling)block.after(paragraph());
+      const selection=getSelection();
+      const after=document.createRange();
+      const next=block.nextSibling;
+      if(next.nodeType===Node.TEXT_NODE||!next.dataset?.postMedia)after.setStart(next,0);
+      else after.setStartAfter(block);
+      after.collapse(true);
+      editor.focus();selection.removeAllRanges();selection.addRange(after);remember();
+    }
+  }
+
+  function toolbarUpload(kind, accept) {
+    const input=node('input'),button=node('button',kind==='photo'?'사진':'동영상');
+    input.type='file';input.accept=accept;input.hidden=true;
+    button.type='button';button.setAttribute('aria-label',mediaNames[kind]+' 첨부');
+    button.onmousedown=event=>event.preventDefault();
+    button.onclick=()=>{remember();input.click();};
+    input.onchange=()=>{
+      const file=input.files[0];
+      input.value='';
+      if(!file)return;
+      const fallback={png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',webp:'image/webp',mp4:'video/mp4',webm:'video/webm'};
+      const mime=file.type||fallback[file.name.split('.').pop().toLowerCase()];
+      const limit=kind==='photo'?2*1024*1024:50_000_000;
+      if(!accept.split(',').includes(mime)||file.size>limit) {
+        onError(kind==='photo'?'사진은 2MB 이내의 PNG·JPG·WebP를 첨부해 주세요.':'동영상은 50MB 이내의 MP4·WebM을 첨부해 주세요.');
+        return;
+      }
+      onError('');
+      mediaBlock(kind,{file,mime});
+    };
+    toolbar.append(button,input);
+    return button;
+  }
+
+  function clearDrop() { dropTarget?.classList.remove('media-drop-before','media-drop-after');dropTarget=null; }
+  function dropPosition(event) {
+    let target=event.target;
+    while(target!==editor&&target?.parentNode!==editor)target=target?.parentNode;
+    if(!target||target===editor||target===dragBlock)return null;
+    const rect=target.getBoundingClientRect();
+    return {target,before:event.clientY<rect.top+rect.height/2};
+  }
   let priorSelection;
   function remember() {
     const selection = getSelection();
@@ -86,7 +248,36 @@ export function mountPostEditor({ node, textarea, initial }) {
     toolbar.append(control);
   }
   select('글자 크기',fontChoices.map((size,index)=>[index+1,size+'px']),value=>apply('fontSize',value));
-  select('글자 배경색',postHighlights.map((color,index)=>[color,['노랑','분홍','하늘','초록'][index]]),value=>apply('hiliteColor',value));
+  const palette=node('div','','post-editor-palette');
+  palette.setAttribute('role','group');palette.setAttribute('aria-label','글자 배경색');
+  for(const [index,color] of [...postHighlights,'transparent'].entries()){
+    const label=['노란색','분홍색','하늘색','초록색','배경색 지우기'][index];
+    const chip=node('button','','post-editor-swatch'); chip.type='button';
+    chip.title=label;chip.setAttribute('aria-label',label);chip.style.setProperty('--swatch',color);
+    chip.onmousedown=event=>event.preventDefault();
+    chip.onclick=()=>apply('hiliteColor',color);
+    palette.append(chip);
+  }
+  toolbar.append(palette);
+  toolbarUpload('photo','image/png,image/jpeg,image/webp');
+  const videoButton=toolbarUpload('video','video/mp4,video/webm');
+  videoButton.hidden=trade;
+  const placeholders=[...editor.querySelectorAll('[data-post-media]')];
+  for(const kind of ['photo','video']){
+    const placeholder=placeholders.find(item=>item.dataset.postMedia===kind);
+    if(assets?.[kind]) {
+      if(!placeholder){const item=node('div');editor.append(item);mediaBlock(kind,assets[kind],item);}
+      else mediaBlock(kind,assets[kind],placeholder);
+    } else placeholder?.remove();
+  }
+  editor.addEventListener('dragover',event=>{
+    event.preventDefault();
+    if(!dragBlock)return;
+    event.dataTransfer.dropEffect='move';
+    clearDrop();
+    const position=dropPosition(event);
+    if(position){dropTarget=position.target;dropTarget.classList.add(position.before?'media-drop-before':'media-drop-after');}
+  });
   editor.addEventListener('pointerup',remember);
   editor.addEventListener('keyup',remember);
   editor.addEventListener('focusout',remember);
@@ -94,67 +285,64 @@ export function mountPostEditor({ node, textarea, initial }) {
     event.preventDefault();
     document.execCommand('insertText',false,event.clipboardData?.getData('text/plain')||'');
   });
-  editor.addEventListener('drop',event=>event.preventDefault());
+  editor.addEventListener('drop',event=>{
+    event.preventDefault();
+    if(dragBlock){
+      const position=dropPosition(event);
+      if(position)position.target[position.before?'before':'after'](dragBlock);
+      else if(event.target===editor)editor.append(dragBlock);
+    }
+    clearDrop();
+  });
+  editor.addEventListener('dragleave',event=>{if(!editor.contains(event.relatedTarget))clearDrop();});
   textarea.required=false;textarea.hidden=true;
   textarea.after(wrapper);wrapper.append(toolbar,editor);
   return {
     focus:()=>editor.focus(),
+    setTrade:trade=>{videoButton.hidden=trade;},
     read:()=>{
       const format=formatFromEditor(editor);
       if(!format)return null;
       const text=formattedText(format).trim();
-      const styled=format.some(block=>block.align!=='left'||block.runs.some(run=>Object.keys(run).length>1));
-      return {text,format:styled?format:null};
+      const styled=format.some(block=>block.media||block.align!=='left'||block.runs.some(run=>Object.keys(run).length>1));
+      return {text,format:styled?format:null,photo:format.some(block=>block.media==='photo')?media.get('photo'):undefined,video:format.some(block=>block.media==='video')?media.get('video'):undefined};
     },
   };
 }
 
-export function mountPostImageSizer({ node, inputs, initialSrc, initialWidth, remove, keepPhotoWithVideo }) {
-  const panel=node('div','','post-image-size'), frame=node('div','','post-image-preview');
-  const image=node('img'), handle=node('button','↘','post-image-resize'), range=node('input'), caption=node('output');
-  image.alt='첨부 이미지 미리보기';image.draggable=false;
-  handle.type='button';handle.setAttribute('aria-label','이미지 크기 조절');
-  range.type='range';range.min='80';range.max='1200';range.step='1';range.setAttribute('aria-label','첨부 이미지 너비');
-  frame.append(image,handle);
-  panel.append(node('p','모서리를 드래그하거나 슬라이더로 이미지 크기를 조절하세요.','compose-hint'),frame,range,caption);
-  let objectUrl, chosenWidth=photoWidth(initialWidth), drag;
-  function draw(width) {
-    frame.style.width=width+'px';
-    range.value=width;
-    caption.textContent=width+'px';
+
+export function mountPostTags({node, initial=[]}) {
+  const section=node('section','','compose-tags'), label=node('label','해시태그'), input=node('input');
+  const row=node('div','','compose-tags-input'), list=node('ul','','compose-tag-list'), error=node('p','','compose-tag-error');
+  const add=node('button','+'), help=node('span','선택 · 최대 '+maxHashtags+'개');
+  input.id='compose-tags-input';input.placeholder='예: 등원준비';input.maxLength=208;input.autocomplete='off';
+  label.htmlFor=input.id;label.append(help);
+  add.type='button';add.setAttribute('aria-label','해시태그 추가');
+  error.setAttribute('role','status');list.setAttribute('aria-label','추가한 해시태그');
+  let tags=[...readHashtags(initial).tags];
+  function draw() {
+    list.replaceChildren(...tags.map(tag=>{
+      const item=node('li','#'+tag), remove=node('button','×');
+      remove.type='button';remove.setAttribute('aria-label',tag+' 태그 삭제');
+      remove.onclick=()=>{tags=tags.filter(value=>value!==tag);draw();input.focus();};
+      item.append(remove);return item;
+    }));
+    add.disabled=!input.value.trim();
   }
-  function resize(width) {
-    chosenWidth=Math.max(80,Math.min(1200,Math.round(width)));
-    draw(chosenWidth);
+  function commit() {
+    const parsed=readHashtags([...tags,input.value]);
+    if(parsed.invalid||parsed.tooMany) {
+      error.textContent='해시태그는 각각 24자 이내로 최대 '+maxHashtags+'개까지 추가할 수 있어요.';
+      input.focus();return false;
+    }
+    tags=parsed.tags;input.value='';error.textContent='';draw();return true;
   }
-  function refresh() {
-    if(objectUrl) URL.revokeObjectURL(objectUrl);
-    const files=inputs.filter(input=>!input.disabled).map(input=>input.files[0]).filter(Boolean);
-    const file=files.find(item=>/^image\/(png|jpeg|webp)$/.test(item.type)||(!item.type&&/\.(png|jpe?g|webp)$/i.test(item.name)));
-    panel.hidden=!file&&(!initialSrc||remove.checked||(!keepPhotoWithVideo&&files.length));
-    if(panel.hidden){image.removeAttribute('src');return;}
-    chosenWidth=file?undefined:photoWidth(initialWidth);
-    image.src=file?(objectUrl=URL.createObjectURL(file)):initialSrc;
-    draw(chosenWidth||Math.min(420,frame.parentElement.clientWidth||420));
-  }
-  image.onload=()=>{
-    if(chosenWidth===undefined)draw(Math.max(80,Math.min(1200,image.naturalWidth,panel.clientWidth)));
-    if(objectUrl){URL.revokeObjectURL(objectUrl);objectUrl=undefined;}
+  input.oninput=()=>{add.disabled=!input.value.trim();error.textContent='';};
+  input.onkeydown=event=>{
+    if(event.isComposing||!['Enter',',',' '].includes(event.key))return;
+    event.preventDefault();commit();
   };
-  handle.onpointerdown=event=>{
-    if(event.button!==0)return;
-    event.preventDefault();
-    drag={x:event.clientX,width:frame.getBoundingClientRect().width};
-    handle.setPointerCapture(event.pointerId);
-  };
-  handle.onpointermove=event=>{if(drag)resize(Math.min(panel.clientWidth,drag.width+event.clientX-drag.x));};
-  handle.onlostpointercapture=()=>{drag=undefined;};
-  handle.onkeydown=event=>{
-    if(!['ArrowLeft','ArrowRight'].includes(event.key))return;
-    event.preventDefault();resize(Number(range.value)+(event.key==='ArrowRight'?10:-10));
-  };
-  range.oninput=()=>resize(Number(range.value));
-  for(const input of inputs)input.addEventListener('change',refresh);
-  remove.addEventListener('change',refresh);
-  return { panel, refresh, read:()=>panel.hidden?undefined:chosenWidth };
+  add.onclick=()=>{commit();input.focus();};
+  row.append(input,add);section.append(label,row,list,error);draw();
+  return {section,read:()=>commit()?tags:null};
 }

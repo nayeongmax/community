@@ -11,8 +11,14 @@ export function photoWidth(value) {
 export function normalizePostFormat(value) {
   if (!Array.isArray(value) || value.length > 301) return undefined;
   let size = 0, runs = 0;
-  const blocks = [];
+  const blocks = [], media = new Set();
   for (const block of value) {
+    if (block?.media !== undefined) {
+      if (!['photo','video'].includes(block.media) || media.has(block.media)) return undefined;
+      media.add(block.media);
+      blocks.push({media:block.media});
+      continue;
+    }
     if (!Array.isArray(block?.runs)) return undefined;
     const content = [];
     for (const run of block.runs) {
@@ -31,13 +37,14 @@ export function normalizePostFormat(value) {
 }
 
 export function formattedText(blocks) {
-  return blocks.map(block => block.runs.map(run => run.text).join('')).join('\n');
+  return blocks.filter(block=>!block.media).map(block => block.runs.map(run => run.text).join('')).join('\n');
 }
 
 const escape = value => value.replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
 
-export function postFormatMarkup(format, links = true) {
+export function postFormatMarkup(format, links = true, mediaMarkup = () => '') {
   return (normalizePostFormat(format) || []).map(block => {
+    if (block.media) return mediaMarkup(block.media);
     const content = block.runs.map(({text,bold,italic,underline,size,background}) => {
       const style = [
         bold && 'font-weight:700', italic && 'font-style:italic', underline && 'text-decoration:underline',
