@@ -1,0 +1,77 @@
+#promoBanners {
+  --promo-width: 72%;
+  margin: 16px 0 18px;
+}
+#promoBanners.is-single { --promo-width: 100%; }
+.loop-promo-viewport { position: relative; overflow: hidden; touch-action: pan-y; }
+.loop-promo-track { position: relative; display: flex; gap: 12px; }
+.loop-promo-track.is-moving { transition: transform 1000ms cubic-bezier(.35,.05,.3,1); }
+.loop-promo-slide {
+  position: relative;
+  flex: 0 0 var(--promo-width);
+  min-width: 0;
+  aspect-ratio: 1200 / 520;
+  overflow: hidden;
+  border-radius: 16px;
+  background: #e7edf7;
+}
+.loop-promo-slide .banner-ad { position: absolute; inset: 0; display: block; aspect-ratio: auto; border: 0; border-radius: 0; }
+.loop-promo-slide .banner-ad img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.loop-promo-slide .banner-ad:focus-visible { outline: 3px solid #fff; outline-offset: -5px; }
+.loop-promo-arrow {
+  position: absolute;
+  z-index: 1;
+  inset-block-start: 50%;
+  transform: translateY(-50%);
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid #fff;
+  background: rgba(255,255,255,.96);
+  color: #172c50;
+  box-shadow: 0 2px 8px #10224726;
+  font: 25px/1 system-ui, sans-serif;
+}
+.loop-promo-prev { inset-inline-start: 10px; }
+.loop-promo-next { inset-inline-end: 10px; }
+.loop-promo-controls { display: flex; justify-content: center; align-items: center; gap: 6px; margin-top: 6px; }
+.loop-promo-dots { display: flex; justify-content: center; flex-wrap: wrap; }
+.loop-promo-controls button {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #315581;
+  font-size: 11px;
+}
+.loop-promo-dots button::after { content: ''; width: 6px; height: 6px; border-radius: 6px; background: #8194b1; }
+.loop-promo-dots button[aria-current="true"]::after { width: 15px; background: var(--accent, #2055b4); }
+#promoBanners [hidden] { display: none; }
+.loop-promo-admin-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.loop-promo-admin-heading h2 { margin: 0 0 4px; }
+.loop-promo-admin-heading p { margin: 0; }
+.loop-promo-admin .ad-summary img { aspect-ratio: 1200 / 520; height: auto; object-fit: cover; }
+.loop-promo-editor .banner-media { aspect-ratio: 1200 / 520; }
+@media (max-width: 620px) {
+  #promoBanners { --promo-width: 87%; }
+  .loop-promo-track { gap: 8px; }
+  .loop-promo-slide { border-radius: 12px; }
+  .loop-promo-arrow { width: 28px; height: 28px; font-size: 20px; }
+  .loop-promo-prev { inset-inline-start: 3px; }
+  .loop-promo-next { inset-inline-end: 3px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .loop-promo-track.is-moving { transition: none; }
+}

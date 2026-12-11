@@ -2,7 +2,6 @@
 [data-loop-post-banner][hidden]{display:none}
 [data-loop-post-banner]>:is(a,div){display:block;position:relative;overflow:hidden;border-radius:10px;border:1px solid #d9e4f2}
 [data-loop-post-banner] img{display:block;width:100%;height:auto;aspect-ratio:15/4;object-fit:cover}
-[data-loop-post-banner] span{position:absolute;top:6px;right:6px;padding:2px 7px;border-radius:5px;color:white;background:#19283cdb;font-size:.69rem;font-weight:650}
 .sidebar-direct:not(:empty){display:grid;gap:10px}
 #adSlots .loop-banner-inquiry{display:grid;place-content:center;gap:3px;text-align:center;background:#eef4ff;color:#1d4d94}
 #adSlots .loop-banner-inquiry:hover{background:#e4eeff}

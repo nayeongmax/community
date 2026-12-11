@@ -35,11 +35,11 @@ export async function mountPostBanner(slot) {
       try { sessionStorage.setItem(lastBannerKey,banner.id); } catch {}
       const target=document.createElement(banner.link?'a':'div');
       if(banner.link){target.href=banner.link;target.target='_blank';target.rel='sponsored noopener noreferrer';}
-      const label=document.createElement('span'),image=document.createElement('img');
-      label.textContent='광고';image.alt=banner.title;image.width=1200;image.height=320;
+      const image=document.createElement('img');
+      image.alt=banner.title;image.width=1200;image.height=320;
       image.addEventListener('error',()=>display(offset+1),{once:true});
       image.src=banner.imagePath;
-      target.append(image,label);
+      target.append(image);
       slot.replaceChildren(target);
       slot.hidden=false;
     }

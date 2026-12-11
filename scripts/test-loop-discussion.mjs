@@ -306,6 +306,20 @@ for(let index=0;index<9;index++){
 const directSidebar=await (await adminCall(directSidebarPath)).json();
 assert.equal(directSidebar.config.directEnabled,true);
 assert.equal(directSidebar.slots[0].length,9);
+const promoPath='/api/loop-placements/promo';
+const promoAd={...ad,slot:0,start:scheduledUntil-120_000,end:scheduledUntil};
+assert.equal((await adminCall(promoPath,'PUT',promoAd)).status,403);
+assert.equal((await adminCall(promoPath,'PUT',{...promoAd,slot:1},operatorHeaders)).status,400);
+for(const title of ['홍보 배너 A','홍보 배너 B','홍보 배너 C']){
+  assert.equal((await adminCall(promoPath,'PUT',{...promoAd,title},operatorHeaders)).status,200);
+}
+assert.equal((await adminCall(promoPath,'PUT',{...promoAd,title:'예약 광고',start:scheduledUntil,end:scheduledUntil+60_000},operatorHeaders)).status,200);
+const promo=await (await adminCall(promoPath)).json();
+assert.deepEqual(promo.slots[0].map(item=>item.title),['홍보 배너 A','홍보 배너 B','홍보 배너 C']);
+assert.equal((await adminCall(promo.slots[0][0].image)).headers.get('content-type'),'image/png');
+assert.equal((await (await adminCall(directSidebarPath)).json()).slots[0].length,9);
+assert.equal((await adminCall(promo.slots[0][0].image,'DELETE',undefined,operatorHeaders)).status,200);
+assert.equal((await (await adminCall(promoPath)).json()).slots[0].length,2);
 assert.equal((await (await adminCall(bannerPath)).json()).banners.length,9);
 assert.match((await (await adminCall(detail)).text()),/data-loop-post-banner[\s\S]*data-comment-list/);
 const logoutResult=await adminCall(sessionPath,'DELETE',undefined,operatorHeaders);
