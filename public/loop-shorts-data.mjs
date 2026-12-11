@@ -41,6 +41,12 @@ const carVideos = [
   ['0dwh7JBfl5Y','다재다능한 매력, The Kia EV3','현대자동차그룹(HYUNDAI)'],
   ['_66M2XoeKUg','초보 운전자를 위한 자동차 관리 팁 5가지','사물 탐구 생활'],
 ];
+const travelVideos = [
+  ['AFOshAbGRfs','부산 광안리의 밤','Korea Local Explorer'],
+  ['wm0lltcIGx8','울릉도·관음도·독도 여행','너울의창'],
+  ['PP1bVgIGsgY','영주 소백산자락길과 소수서원','너울의창'],
+  ['jof61kvHT80','국립경주박물관 미리보기','국립경주박물관'],
+];
 
 export const shortsGroupFor = section => section==='parenting'?'parent':section==='side-work'?'work':section;
 
@@ -50,11 +56,13 @@ export function categoryShortsGroups(sections) {
 
 export function curatedCategoryShorts(day, group, name) {
   if(Object.hasOwn(shortsGroups,group))return curatedShorts(day).filter(item=>item.group===group);
-  if(!/자동차|차량|모빌리티|국내차|수입차|전기차/.test(name))return [];
+  const choices=/여행|관광/.test(name)?travelVideos:
+    /자동차|차량|모빌리티|국내차|수입차|전기차/.test(name)?carVideos:[];
+  if(!choices.length)return [];
   const dayIndex=Date.parse(day+'T00:00:00Z')/86400000;
-  const first=((dayIndex*shortsSlots)%carVideos.length+carVideos.length)%carVideos.length;
-  return Array.from({length:carVideos.length},(_,index)=>{
-    const [id,title,channel]=carVideos[(first+index)%carVideos.length];
+  const first=((dayIndex*shortsSlots)%choices.length+choices.length)%choices.length;
+  return Array.from({length:choices.length},(_,index)=>{
+    const [id,title,channel]=choices[(first+index)%choices.length];
     return {id,title,channel,group,topic:name};
   });
 }

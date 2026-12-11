@@ -35,13 +35,14 @@ export default async (request, context) => {
       const name=(await publicSections()).find(([,id])=>section===id)?.[0];
       if(!name)return Response.json({items:[]},{status:404,headers:{'Cache-Control':'no-store'}});
       const day=seoulDay(),group=shortsGroupFor(section);
+      const youtubeKey=process.env.YOUTUBE_DATA_API_KEY;
       const [promotions,items]=await Promise.all([
         readPromotions(store),
         Object.hasOwn(shortsGroups,group)?dailyShorts(store).then(feed=>feed.items)
-          :categoryDailyShorts(store,process.env.YOUTUBE_DATA_API_KEY,{group,name,day}),
+          :categoryDailyShorts(store,youtubeKey,{group,name,day}),
       ]);
       const reserve=Object.hasOwn(shortsGroups,group)?curatedShorts(seoulDay(Date.now()+86400000)):[];
-      return Response.json({day,items:displayShorts(items,promotions.groups,reserve,{[group]:name})},
+      return Response.json({day,automaticSearch:Boolean(store&&youtubeKey),items:displayShorts(items,promotions.groups,reserve,{[group]:name})},
         {headers:{'Cache-Control':'public, max-age=30'}});
     } catch {
       return Response.json({items:[]},{status:503,headers:{'Cache-Control':'no-store'}});

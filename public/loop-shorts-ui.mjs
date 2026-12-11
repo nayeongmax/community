@@ -12,7 +12,7 @@ function dailyFeed(day,sectionId) {
       return feed.day===day && Array.isArray(feed.items) && (sectionId?feed.items.length<=shortsSlots:feed.items.length===shortsSlots*2)
         && feed.items.every(item=>youtubeId.test(item.id)) ? feed : null;
     }).catch(() => null);
-    dayRequest = { day, expires:Date.now()+180000, data };
+    dayRequest = { day, expires:Date.now()+(sectionId?30000:180000), data };
     dayRequests.set(key,dayRequest);
   }
   return dayRequest.data;
@@ -81,7 +81,7 @@ export function homeShorts({ node, button, openDialog, dialog, sectionId, name }
   const curated = group?curatedCategoryShorts(day,group,name).slice(0,shortsSlots):curatedShorts(day);
   draw(curated);
   dailyFeed(day,sectionId).then(feed => {
-    if (section.isConnected && !dialog.open && feed?.items.length &&
+    if (section.isConnected && feed?.items.length &&
         feed.items.some((item,index)=>item.promotion||item.id!==curated[index]?.id)) draw(feed.items);
   });
   return section;
