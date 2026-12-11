@@ -32,11 +32,54 @@
 .loop-shorts-promo { padding: 0 4px; border-radius: 4px; color: #524117; background: #fff2cd; font-size: 10px; font-weight: 700; }
 .loop-shorts-copy strong { display: -webkit-box; overflow: hidden; font-size: 14px; line-height: 1.35; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .loop-shorts-channel { overflow: hidden; color: #52647b; font-size: 11px; white-space: nowrap; text-overflow: ellipsis; }
-.loop-shorts-dialog .loop-shorts-player { width: min(100%,340px); height: min(63dvh,540px); min-height: 200px; margin: 0 auto 10px; }
-.loop-shorts-dialog h2 { padding-right: 42px; }
+#dialog.loop-shorts-dialog {
+  width: min(calc(100vw - 20px), 52.875dvh);
+  max-width: none;
+  max-height: 94dvh;
+  padding: 0;
+  overflow: visible;
+  border: 0;
+  border-radius: 12px;
+  background: #000;
+}
+#dialog.loop-shorts-dialog::backdrop { background: #07101bd9; }
+.loop-shorts-dialog #dialogTitle {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.loop-shorts-dialog #dialogBody { overflow: hidden; border-radius: inherit; }
+.loop-shorts-dialog .loop-shorts-player { width: 100%; aspect-ratio: 9 / 16; }
 .loop-shorts-dialog #actions:empty { display:none; }
-.loop-shorts-dialog .loop-shorts-close { position:absolute; top:13px; right:13px; display:grid; width:34px; height:34px; place-items:center; padding:0; border-radius:50%; font-size:23px; line-height:1; }
-.loop-shorts-player iframe { display: block; width: 100%; height: 100%; border: 0; border-radius: 10px; background: #111; }
+.loop-shorts-dialog .loop-shorts-close {
+  position: absolute;
+  z-index: 1;
+  inset-block-start: 8px;
+  inset-inline-start: 8px;
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  padding: 0;
+  border: 1px solid #ffffff54;
+  border-radius: 50%;
+  background: #111c;
+  color: #fff;
+  font-size: 24px;
+  line-height: 1;
+}
+.loop-shorts-close:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.loop-shorts-player iframe { display: block; width: 100%; height: 100%; border: 0; background: #000; }
+@media (min-width: 580px) and (min-aspect-ratio: 3/4) {
+  .loop-shorts-dialog .loop-shorts-close {
+    inset-block-start: 0;
+    inset-inline-start: auto;
+    inset-inline-end: -54px;
+  }
+}
 .loop-shorts-admin-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
 .loop-shorts-admin fieldset { min-width:0; margin:0; padding:10px 12px; border:1px solid #dce6f3; border-radius:9px; }
 .loop-shorts-admin legend { padding-inline:4px; font-size:14px; font-weight:700; }
