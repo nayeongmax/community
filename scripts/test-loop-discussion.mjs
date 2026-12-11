@@ -6,6 +6,7 @@ import { boardPagination, boardViewMode, galleryPageSize } from '../public/loop-
 import { configuredLoopOperator, isLoopOperator, operatorSession } from '../lib/loop-operator.mjs';
 import { categoryShortsGroups, curatedCategoryShorts, curatedShorts, shortsGroupFor } from '../public/loop-shorts-data.mjs';
 import { categoryDailyShorts, displayShorts } from '../lib/loop-shorts.mjs';
+import { randomPostSchedule } from '../lib/loop-post-schedule.mjs';
 
 assert.deepEqual(articleParagraphs('첫 문장입니다. 두 번째 문장입니다.'), ['첫 문장입니다.', '두 번째 문장입니다.']);
 assert.deepEqual(articleParagraphs('첫 줄\n1. 두 번째 줄\n\n다음 문단'), ['첫 줄\n1. 두 번째 줄', '다음 문단']);
@@ -365,7 +366,7 @@ const media = {
   playback: async () => 'https://storage.example/signed-download',
   remove: async path => { uploaded.delete(path); },
 };
-const videoHandler = handlerFor(store, {'work-talk':'부업 수다'}, origin, undefined, {
+const videoHandler = handlerFor(store, {'work-talk':'부업 수다'}, origin, operatorSecret, {
   video:media, member:async request=>request.headers.get('cookie')===memberHeaders.Cookie,
 });
 const videoCall = (path, method = 'GET', body, headers = {}) => videoHandler(new Request(origin+path,{
@@ -410,6 +411,52 @@ assert.equal((await videoCall(videoPost,'DELETE',null,videoHeaders)).status,204)
 assert.ok(!uploaded.has(target.path));
 assert.equal((await videoCall(videoAPI)).status,404);
 console.log('Direct video publishing, separate browser playback, member access, and attachment removal verified.');
+
+const fixedTime=Date.parse('2026-12-10T03:00:00Z');
+assert.equal(randomPostSchedule({date:'2026-12-10',period:'am'},fixedTime),null);
+assert.equal(randomPostSchedule({date:'2026-02-30',period:'pm'},fixedTime),null);
+const lateWindow=randomPostSchedule({date:'2026-12-10',period:'pm'},fixedTime);
+assert.ok(lateWindow.publishAt>fixedTime&&lateWindow.publishAt<Date.parse('2026-12-10T15:00:00Z'));
+const tomorrow=new Date(Date.now()+33*3600000).toISOString().slice(0,10);
+const scheduledId='774583b3-aa30-45d3-9875-61eebb9fab2e';
+const scheduledPost='/api/public-posts/'+scheduledId;
+const scheduledArticle='/live-posts/'+scheduledId;
+const queue='/api/loop-scheduled-posts';
+const scheduleInput={boardId:'work-talk',title:'예약 글',body:'예약된 사진과 영상',photo:image,schedule:{date:tomorrow,period:'am'}};
+const scheduledHeaders={...operatorHeaders,'X-Loop-Edit-Token':'d'.repeat(64)};
+assert.equal((await videoCall(scheduledPost,'PUT',scheduleInput,videoHeaders)).status,403);
+assert.equal((await videoCall(scheduledPost,'PUT',scheduleInput,signedInHeaders)).status,400);
+assert.equal((await videoCall(queue,'GET',undefined,signedInHeaders)).status,403);
+const scheduledVideo=await (await videoCall(scheduledPost+'/video?type=video%2Fmp4&size=1024','POST',null,scheduledHeaders)).json();
+uploaded.add(scheduledVideo.path);
+const scheduledResponse=await videoCall(scheduledPost,'PUT',{...scheduleInput,video:scheduledVideo.path},scheduledHeaders);
+assert.equal(scheduledResponse.status,201);
+const planned=await scheduledResponse.json();
+assert.equal(planned.createdAt,planned.publishAt);
+assert.match(planned.nickname,/\d{2}$/);
+assert.equal((await videoCall(scheduledArticle)).status,404);
+assert.equal((await videoCall(scheduledPost+'/photo')).status,404);
+assert.equal((await videoCall(scheduledPost+'/video')).status,404);
+assert.equal((await videoCall(scheduledPost+'/discussion')).status,404);
+assert.ok(!(await (await videoCall('/live-sitemap.xml')).text()).includes(scheduledId));
+assert.ok(!(await (await videoCall('/api/public-posts')).json()).posts.some(item=>item.id===scheduledId));
+assert.equal((await (await videoCall(queue,'GET',undefined,operatorHeaders)).json()).posts[0].id,scheduledId);
+const cancelId='774583b3-aa30-45d3-9875-61eebb9fab2f';
+assert.equal((await videoCall('/api/public-posts/'+cancelId,'PUT',scheduleInput,scheduledHeaders)).status,201);
+assert.equal((await videoCall(queue+'/'+cancelId,'DELETE',undefined,scheduledHeaders)).status,200);
+const actualNow=Date.now;
+try{
+  Date.now=()=>planned.publishAt;
+  const liveScheduled=await videoCall(scheduledArticle);
+  assert.equal(liveScheduled.status,200);
+  assert.match(await liveScheduled.text(),/<span>운영팀<\/span>.*<img class="attach"[\s\S]*<video class="attach"/);
+  assert.equal((await videoCall(scheduledPost+'/photo')).status,200);
+  assert.equal((await videoCall(scheduledPost+'/video')).status,302);
+  assert.ok((await (await videoCall('/live-sitemap.xml')).text()).includes(scheduledId));
+  assert.ok((await (await videoCall('/api/public-posts')).json()).posts.some(item=>item.id===scheduledId));
+  assert.equal((await videoCall('/live-posts/'+cancelId)).status,404);
+}finally{Date.now=actualNow}
+console.log('Operator-only scheduling, timed access to photos and video, cancellation, and sitemap publication verified.');
 
 const categoryPath='/api/loop-categories';
 const parent='section-ce85f7c3-cf34-42a1-8488-763ec1596a8e';

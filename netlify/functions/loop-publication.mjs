@@ -12,7 +12,7 @@ const boardPolicy = {
   'work-content': 'AI·콘텐츠', 'work-reviews': '부업 후기',
 };
 
-export const config = { path: ['/api/loop-placements/:placement','/api/loop-placements/:placement/:id','/api/loop-operator','/api/loop-categories','/api/loop-post-banners','/api/loop-post-banners/:id','/api/loop-activity','/api/public-posts','/api/public-posts/:id','/api/public-posts/:id/discussion','/api/public-posts/:id/video','/api/public-posts/:id/photo','/api/public-posts/:id/manage','/api/public-samples/:id','/api/public-samples/:id/discussion','/live-posts','/live-posts/:id','/live-sitemap.xml','/loop-sitemap-index.xml'] };
+export const config = { path: ['/api/loop-placements/:placement','/api/loop-placements/:placement/:id','/api/loop-operator','/api/loop-categories','/api/loop-post-banners','/api/loop-post-banners/:id','/api/loop-activity','/api/loop-scheduled-posts','/api/loop-scheduled-posts/:id','/api/public-posts','/api/public-posts/:id','/api/public-posts/:id/discussion','/api/public-posts/:id/video','/api/public-posts/:id/photo','/api/public-posts/:id/manage','/api/public-samples/:id','/api/public-samples/:id/discussion','/live-posts','/live-posts/:id','/live-sitemap.xml','/loop-sitemap-index.xml'] };
 let videoStorage;
 export default (request, context) => {
   const production = context.deploy?.context === 'production';
