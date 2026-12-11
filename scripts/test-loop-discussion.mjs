@@ -263,6 +263,9 @@ assert.equal((await adminCall(sessionPath,'POST',{username:'member',key:operator
 const operatorLoginResult=await adminCall(sessionPath,'POST',{username:'admin',key:operatorSecret});
 const signedInHeaders={Cookie:operatorLoginResult.headers.get('Set-Cookie').split(';')[0]};
 assert.equal((await adminCall(bannerPath+'?manage=1','GET',undefined,signedInHeaders)).status,403);
+assert.equal((await adminCall(moderation,'PATCH',undefined,signedInHeaders)).status,403);
+assert.equal((await adminCall('/api/public-samples/work-talk?status=hidden','PATCH',undefined,signedInHeaders)).status,403);
+assert.equal((await adminCall('/api/public-posts?manage=1','GET',undefined,signedInHeaders)).status,403);
 const session=await adminCall(sessionPath,'POST',{confirm:true,key:operatorSecret},signedInHeaders);
 const sessionCookie=session.headers.get('set-cookie');
 assert.match(sessionCookie,/__Host-loop-operator=.*; Path=\/; Secure; HttpOnly; SameSite=Strict/);

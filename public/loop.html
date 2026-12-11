@@ -370,7 +370,7 @@ function renderNoticeStrip(main,notice){
  title.href=notice.entry.livePath||postRoute(notice.cafe,notice.entry);
  all.href=boardLink(noticeBoard.id);
  strip.append(node('span','공지사항','loop-notice-label'),title,all);
- if(operatorMode())strip.append(operatorPostActions(notice.cafe,notice.entry,false));
+ if(operatorSession.signedIn)strip.append(operatorPostActions(notice.cafe,notice.entry,false));
  main.append(strip)
 }
 function boardSearch(){
@@ -415,7 +415,7 @@ function boardList(view,board){const section=board?.section||currentSection(),su
   },'',id===activeView);
   views.append(choice)
  }
- tools.append(views,searchToggle);if(operatorMode()||(board!==noticeBoard&&!categories.options[sectionId]?.operatorOnly&&(!board||!boardOptions(board).operatorOnly)))tools.append(write);head.append(tools);main.append(head,search);if(operatorMode()){const notice=node('div','','operator-strip');notice.append(node('span','운영자 모드 · 비공개 글 포함'));main.append(notice)}
+ tools.append(views,searchToggle);if(operatorMode()||(board!==noticeBoard&&!categories.options[sectionId]?.operatorOnly&&(!board||!boardOptions(board).operatorOnly)))tools.append(write);head.append(tools);main.append(head,search);if(operatorSession.signedIn){const notice=node('div','','operator-strip');notice.append(node('span',operatorMode()?'운영자 모드 · 비공개 글 포함':'운영자 로그인 · 관리 작업 시 비밀번호 확인'));main.append(notice)}
  const current=timeline(operatorMode()),entries=current.filter(({cafe,entry})=>cafe!==noticeBoard&&(board?boardFor(cafe)===board:!section||boardFor(cafe).section===section)&&(entry.public||member(cafe)||operatorMode())&&entry.title.toLowerCase().includes(query.toLowerCase()));
  const firstPage=Number(new URLSearchParams(location.search).get('page')||1)<=1;
  if(!query&&board!==noticeBoard){
@@ -467,7 +467,7 @@ function renderGalleryItem(container,cafe,entry,sample,showCategory,tradePage){
  const price=tradePriceLabel(entry.price);
  if(price||tradePage){link.classList.add('trade-gallery-link');link.append(node('span',price||'가격 미등록','gallery-price'+(price?'':' gallery-price-empty')))}
  wrap.append(link);
- const actions=operatorMode()?operatorPostActions(cafe,entry,sample):!sample&&(entry.guestPassword||ownsEntry(entry))?postActions(cafe,entry):null;
+ const actions=operatorSession.signedIn?operatorPostActions(cafe,entry,sample):!sample&&(entry.guestPassword||ownsEntry(entry))?postActions(cafe,entry):null;
  if(actions?.childElementCount){actions.classList.add('gallery-card-controls');wrap.append(actions)}
  container.append(wrap)
 }
@@ -481,7 +481,7 @@ function observeGalleryPreview(video,load){
 }
 function renderListItem(container,cafe,entry,sample,pin){
  const row=postRow(cafe,entry,sample,pin);
- const actions=operatorMode()?operatorPostActions(cafe,entry,sample):!sample&&(entry.guestPassword||ownsEntry(entry))?postActions(cafe,entry):null;
+ const actions=operatorSession.signedIn?operatorPostActions(cafe,entry,sample):!sample&&(entry.guestPassword||ownsEntry(entry))?postActions(cafe,entry):null;
  if(!actions){container.append(row);return}
  const wrap=node('div','','managed-row');wrap.append(row,actions);container.append(wrap)
 }
@@ -1179,7 +1179,19 @@ function operatorPostActions(cafe,entry,sample){
  feedback.setAttribute('role','status');
  let pending=false;
  async function change(state,status=feedback){
-  if(!operatorMode()||pending)return;
+  if(!operatorSession.signedIn||pending)return;
+  const dialog=el('dialog');
+  if(!operatorMode()){
+   if(dialog.open)dialog.close();
+   const form=operatorConfirmationForm('확인하고 적용',async status=>{
+    await change(state,status);
+    if(!path)refreshPublicPosts();
+    reloadCloudAds();
+   });
+   openDialog('운영자 비밀번호 확인',[node('p',entry.title),form],[]);
+   return;
+  }
+  const closeOnSuccess=dialog.open&&dialog.contains(status);
   pending=true;remove.disabled=visibility.disabled=true;status.textContent='';
   try{
    if(path){
@@ -1193,8 +1205,8 @@ function operatorPostActions(cafe,entry,sample){
     const saved=state==='deleted'&&!sample?deleteStoredPost(cafe,entry):moderate(key,state==='public'?null:state);
     if(!saved)throw new Error('변경을 저장할 수 없습니다.');
    }
-   if(el('dialog').open&&state==='deleted')el('dialog').close();
-   if(!el('dialog').open)render();
+   if(closeOnSuccess)dialog.close();
+   if(!dialog.open)render();
    if(path)refreshPublicPosts();
   }catch(error){status.textContent=error.message;}
   finally{pending=false;remove.disabled=visibility.disabled=false;}
@@ -1322,8 +1334,9 @@ function bannerOverview(placement){
  }
  panel.append(grid);return panel
 }
-function renderOperatorConfirmation(view){
- const panel=node('section','','panel compose-page'),form=node('form','','form-panel'),label=node('label','운영자 비밀번호'),password=node('input'),status=node('p','','sub'),submit=node('button','확인하고 패널 열기','primary');
+function operatorConfirmationForm(action,confirmed){
+ const form=node('form','','form-panel'),label=node('label','운영자 비밀번호'),password=node('input'),status=node('p','','sub'),submit=node('button',action,'primary');
+ submit.type='submit';
  password.type='password';password.required=true;password.autocomplete='current-password';label.append(password);
  status.setAttribute('role','status');
  form.append(label,submit,status);
@@ -1331,9 +1344,18 @@ function renderOperatorConfirmation(view){
   event.preventDefault();if(submit.disabled)return;submit.disabled=true;
   try{
    operatorSession=await operatorRequest('/api/loop-operator','POST',{confirm:true,key:password.value});
-   adminTab='body-ads';render();refreshPublicPosts();reloadCloudAds();
-  }catch(error){status.textContent=error.message;password.focus();submit.disabled=false;updateOperatorSession()}
+   password.value='';
+   await confirmed(status);
+  }catch(error){status.textContent=error.message;password.focus();updateOperatorSession()}
+  finally{submit.disabled=false}
  };
+ return form
+}
+function renderOperatorConfirmation(view){
+ const panel=node('section','','panel compose-page');
+ const form=operatorConfirmationForm('확인하고 패널 열기',()=>{
+  adminTab='body-ads';render();refreshPublicPosts();reloadCloudAds()
+ });
  panel.append(node('h1','운영자 비밀번호 확인'),form);view.append(panel)
 }
 const scheduleDateFormat=new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',dateStyle:'medium',timeStyle:'short'});
