@@ -3,7 +3,7 @@
   --promo-ratio: 1200 / 520;
   margin: 16px 0 18px;
 }
-#promoBanners.uses-home-banners { --promo-ratio: 1200 / 320; }
+#promoBanners.uses-home-banners { --promo-ratio: 1200 / 440; }
 #promoBanners.is-single { --promo-width: 100%; }
 .loop-promo-viewport { position: relative; overflow: hidden; touch-action: pan-y; }
 .loop-promo-track { position: relative; display: flex; gap: 12px; }

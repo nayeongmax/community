@@ -6,7 +6,7 @@ export const loadLoopMember=()=>operatorRequest(endpoint+'/session');
 export const logoutLoopMember=()=>operatorRequest(endpoint+'/logout','POST',{});
 export const saveLoopMember=nickname=>operatorRequest(endpoint+'/profile','POST',{nickname});
 
-export function liveAuthForm({node,button,mode,configured,google,onLogin,onOperatorLogin}) {
+export function liveAuthForm({node,button,mode,configured,google,onLogin,onOperatorLogin,onSignupConfirmation}) {
   const form=node('form','','auth flow');
   const status=node('p','','hint');
   status.setAttribute('role','status');
@@ -22,8 +22,8 @@ export function liveAuthForm({node,button,mode,configured,google,onLogin,onOpera
     form.append(node('p','가입에 사용한 이메일이 로그인 아이디입니다. Google로 가입했다면 같은 Google 계정으로 로그인하세요.','hint'),button('로그인으로',()=>{location.hash='login'},'textbtn'));
     return form;
   }
-  const email=reset?null:login?field('이메일 또는 운영자 아이디','text','username'):field('이메일','email','email');
-  if(email)email.maxLength=254;
+  const email=reset?null:field('이메일',login?'text':'email',login?'username':'email');
+  if(email){email.maxLength=254;email.inputMode='email';email.autocapitalize='none';email.spellcheck=false;}
   const nickname=signup?field('닉네임','text','nickname'):null;
   if(nickname){nickname.maxLength=24;nickname.minLength=2;}
   const password=recovery?null:field(reset?'새 비밀번호':'비밀번호','password',login?'current-password':'new-password');
@@ -59,7 +59,11 @@ export function liveAuthForm({node,button,mode,configured,google,onLogin,onOpera
       const action=reset?'reset':mode;
       const result=await operatorRequest(endpoint+'/'+action,'POST',{email:identity,password:password?.value,nickname:nickname?.value});
       if(result.profile)onLogin(result.profile);
-      else if(result.confirmation){form.reset();status.textContent='가입 이메일로 보낸 링크를 열어 인증해 주세요.';}
+      else if(signup&&result.confirmation){
+        form.reset();
+        status.textContent='가입 이메일로 보낸 링크를 열어 인증해 주세요.';
+        if(form.isConnected)onSignupConfirmation();
+      }
       else status.textContent=result.message;
     }catch(error){status.textContent=error.message;}
     finally{submit.disabled=false;}

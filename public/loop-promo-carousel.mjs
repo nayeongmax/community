@@ -37,7 +37,7 @@ export function createPromoCarousel(host, { node, placedBanner }) {
   function schedule() {
     clearTimeout(timer);
     if (host.hidden || length < 2 || paused || document.hidden ||
-        host.matches(':hover') || host.contains(document.activeElement)) return;
+        track.contains(document.activeElement)) return;
     timer = setTimeout(() => step(1), interval);
   }
   function layout(animate = false) {
@@ -116,8 +116,6 @@ export function createPromoCarousel(host, { node, placedBanner }) {
   track.addEventListener('transitionend', event => {
     if (event.target === track && event.propertyName === 'transform') complete();
   });
-  host.addEventListener('mouseenter', schedule);
-  host.addEventListener('mouseleave', schedule);
   host.addEventListener('focusin', schedule);
   host.addEventListener('focusout', () => requestAnimationFrame(schedule));
   document.addEventListener('visibilitychange', schedule);
