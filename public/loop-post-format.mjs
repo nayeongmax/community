@@ -1,0 +1,54 @@
+import { articleLinks } from './loop-post-content.mjs';
+
+export const postSizes = [12, 14, 16, 18, 20, 24, 28, 32];
+export const postHighlights = ['#fff1a8', '#ffdce5', '#d6edff', '#dcf3d9'];
+export const postAlignments = ['left', 'center', 'right'];
+
+export function photoWidth(value) {
+  return Number.isInteger(value) && value >= 80 && value <= 1200 ? value : undefined;
+}
+
+export function normalizePostFormat(value) {
+  if (!Array.isArray(value) || value.length > 301) return undefined;
+  let size = 0, runs = 0;
+  const blocks = [];
+  for (const block of value) {
+    if (!Array.isArray(block?.runs)) return undefined;
+    const content = [];
+    for (const run of block.runs) {
+      if (typeof run?.text !== 'string' || (size += run.text.length) > 3000 || ++runs > 600) return undefined;
+      const marks = {};
+      if (run.bold === true) marks.bold = true;
+      if (run.italic === true) marks.italic = true;
+      if (run.underline === true) marks.underline = true;
+      if (postSizes.includes(run.size)) marks.size = run.size;
+      if (postHighlights.includes(run.background)) marks.background = run.background;
+      content.push({ ...marks, text: run.text });
+    }
+    blocks.push({ align: postAlignments.includes(block.align) ? block.align : 'left', runs: content });
+  }
+  return blocks;
+}
+
+export function formattedText(blocks) {
+  return blocks.map(block => block.runs.map(run => run.text).join('')).join('\n');
+}
+
+const escape = value => value.replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
+
+export function postFormatMarkup(format, links = true) {
+  return (normalizePostFormat(format) || []).map(block => {
+    const content = block.runs.map(({text,bold,italic,underline,size,background}) => {
+      const style = [
+        bold && 'font-weight:700', italic && 'font-style:italic', underline && 'text-decoration:underline',
+        size && 'font-size:'+size+'px', background && 'background-color:'+background,
+      ].filter(Boolean).join(';');
+      const parts = links ? articleLinks(text) : [{ text }];
+      const rendered = parts.map(part => part.href
+        ? '<a href="'+escape(part.href)+'" target="_blank" rel="ugc noopener noreferrer">'+escape(part.text)+'</a>'
+        : escape(part.text)).join('');
+      return style ? '<span style="'+style+'">'+rendered+'</span>' : rendered;
+    }).join('');
+    return '<div class="published post-rich-block" style="text-align:'+block.align+'">'+(content||'<br>')+'</div>';
+  }).join('');
+}

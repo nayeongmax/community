@@ -1,3 +1,4 @@
+import { simulatedViews } from '../public/loop-view-simulation.mjs';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { handlerFor } from '../lib/loop-live-publication.mjs';
@@ -111,6 +112,7 @@ const created = await call(post, 'PUT', {
   tags: ['재택업무','일정관리'],
 }, { 'X-Loop-Edit-Token': 'a'.repeat(64) });
 assert.equal(created.status, 201);
+const {createdAt:postCreatedAt}=await created.json();
 const page = await call(detail);
 const html = await page.text();
 assert.ok(html.includes('href="'+origin+detail+'"'));
@@ -194,7 +196,9 @@ assert.equal(state.comments[1].body, '답글');
 
 const updated = await (await call(detail)).text();
 assert.ok(updated.includes('data-count="commentCount">1'));
-assert.ok(updated.includes('data-count="views">2'));
+assert.ok(updated.includes('data-count="views">'+(2+simulatedViews(id,postCreatedAt).count)+'<'));
+const listedPost=(await (await call('/api/public-posts')).json()).posts.find(post=>post.id===id);
+assert.equal(listedPost.views,2);
 const sitemap = await (await call('/live-sitemap.xml')).text();
 assert.ok(sitemap.includes(origin+detail));
 assert.equal((sitemap.match(/<loc>/g) || []).length, 1);
@@ -447,12 +451,14 @@ assert.equal((await (await videoCall(queue,'GET',undefined,operatorHeaders)).jso
 assert.equal((await videoCall(queue+'/'+scheduledId)).status,403);
 const draftSchedule=(await (await videoCall(queue+'/'+scheduledId,'GET',undefined,operatorHeaders)).json()).post;
 assert.equal(draftSchedule.body,scheduleInput.body);
-const revisedSchedule={...scheduleInput,nickname:'위버편집자',schedule:{date:tomorrow,time:'10:45'}};
+const revisedSchedule={...scheduleInput,nickname:'위버편집자',photoWidth:260,format:[{align:'center',runs:[{text:scheduleInput.body,bold:true,italic:true,underline:true,size:24,background:'#fff1a8',html:'<script>'}]}],schedule:{date:tomorrow,time:'10:45'}};
 assert.equal((await videoCall(scheduledPost+'?scheduled=1','PUT',revisedSchedule,scheduledHeaders)).status,200);
 const edited=(await (await videoCall(queue+'/'+scheduledId,'GET',undefined,operatorHeaders)).json()).post;
 assert.equal(edited.nickname,'위버편집자');
 assert.equal(edited.publishAt,Date.parse(tomorrow+'T10:45:00+09:00'));
 assert.equal(edited.videoPath,scheduledVideo.path);
+assert.equal(edited.photoWidth,260);
+assert.equal(edited.format[0].runs[0].html,undefined);
 assert.equal((await videoCall(scheduledPost+'?scheduled=1','PUT',revisedSchedule,videoHeaders)).status,403);
 const rerolled=await videoCall(scheduledPost+'?scheduled=1','PUT',{...revisedSchedule,nickname:''},operatorHeaders);
 assert.equal(rerolled.status,200);
@@ -466,7 +472,16 @@ try{
   Date.now=()=>planned.publishAt;
   const liveScheduled=await videoCall(scheduledArticle);
   assert.equal(liveScheduled.status,200);
-  assert.match(await liveScheduled.text(),/<span>운영팀<\/span>.*<img class="attach"[\s\S]*<video class="attach"/);
+  const liveHtml=await liveScheduled.text();
+  assert.doesNotMatch(liveHtml,/<span>운영팀<\/span>/);
+  assert.match(liveHtml,/text-align:center.*font-weight:700;font-style:italic;text-decoration:underline;font-size:24px;background-color:#fff1a8/);
+  assert.match(liveHtml,/<img class="attach" alt="첨부 이미지" width="260"[\s\S]*<video class="attach"/);
+  assert.match(liveHtml,/data-count="views">1</);
+  const first=simulatedViews(scheduledId,planned.publishAt,planned.publishAt);
+  assert.ok(first.target>=300&&first.target<=800);
+  assert.ok(first.nextAt>=planned.publishAt+3*60000&&first.nextAt<=planned.publishAt+5*60000);
+  assert.ok(simulatedViews(scheduledId,planned.publishAt,first.nextAt).count>1);
+  assert.deepEqual(simulatedViews(scheduledId,planned.publishAt,planned.publishAt+86400000),{count:first.target,target:first.target,nextAt:null});
   assert.equal((await videoCall(scheduledPost+'/photo')).status,200);
   assert.equal((await videoCall(scheduledPost+'/video')).status,302);
   assert.ok((await (await videoCall('/live-sitemap.xml')).text()).includes(scheduledId));

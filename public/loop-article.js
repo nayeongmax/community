@@ -1,3 +1,4 @@
+import { mountPostViews } from '/loop-view-simulation.mjs';
 import { mountPostBanner } from '/loop-operator-ui.mjs';
 import { rememberActivity } from '/loop-account-ui.mjs';
 
@@ -20,7 +21,7 @@ export function commentComposer(field, submit, label, placeholder) {
   return row;
 }
 
-export function mountDiscussion(article, endpoint, initializeSession = false) {
+export function mountDiscussion(article, endpoint, initializeSession = false, viewPost) {
   const status = article.querySelector('.loop-feedback');
   const list = article.querySelector('[data-comment-list]');
   const sort = article.querySelector('[data-comment-sort]');
@@ -28,6 +29,7 @@ export function mountDiscussion(article, endpoint, initializeSession = false) {
     dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Seoul',
   });
   let discussion;
+  let setViews;
   let pending = false;
   let actions = Promise.resolve();
 
@@ -60,7 +62,10 @@ export function mountDiscussion(article, endpoint, initializeSession = false) {
 
   function drawCounts() {
     for (const item of article.querySelectorAll('[data-count]')) {
-      item.textContent = discussion[item.dataset.count];
+      if (viewPost && item.dataset.count === 'views') {
+        if (setViews) setViews(discussion.views);
+        else setViews = mountPostViews(item,viewPost.id,viewPost.startedAt,discussion.views);
+      } else item.textContent = discussion[item.dataset.count];
     }
     for (const item of article.querySelectorAll('[data-vote]')) {
       if (item.dataset.vote === 'like') {
@@ -294,4 +299,4 @@ export function mountDiscussion(article, endpoint, initializeSession = false) {
 
 const publicArticle = document.querySelector('[data-post-id]');
 if (publicArticle) mountPostBanner(publicArticle.querySelector('[data-loop-post-banner]'));
-if (publicArticle) mountDiscussion(publicArticle, '/api/public-posts/'+encodeURIComponent(publicArticle.dataset.postId)+'/discussion');
+if (publicArticle) mountDiscussion(publicArticle, '/api/public-posts/'+encodeURIComponent(publicArticle.dataset.postId)+'/discussion',false,{id:publicArticle.dataset.postId,startedAt:Number(publicArticle.dataset.viewSince)});
