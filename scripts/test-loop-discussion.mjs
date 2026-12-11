@@ -451,21 +451,25 @@ for(let index=0;index<2;index++){
   uploaded.add(target.path);paths.push(target.path);
 }
 const paragraph=text=>({align:'left',runs:[{text}]});
-const mediaBlock=media=>({media});
+const mediaBlock=(media,align)=>({media,align});
 const many={
   boardId:'work-talk',title:'여러 첨부',body:'첫 문단\n두 번째 문단',
-  format:[paragraph('첫 문단'),mediaBlock(photoB),mediaBlock(videoA),paragraph('두 번째 문단'),mediaBlock(photoA),mediaBlock(videoB)],
+  format:[paragraph('첫 문단'),mediaBlock(photoB,'center'),mediaBlock(videoA,'right'),paragraph('두 번째 문단'),mediaBlock(photoA,'wrong'),mediaBlock(videoB)],
   attachments:[{id:photoA,kind:'photo',width:220},{id:photoB,kind:'photo',width:410},{id:videoA,kind:'video',path:paths[0]},{id:videoB,kind:'video',path:paths[1]}],
 };
 assert.equal((await videoCall(manyPost,'PUT',many,videoHeaders)).status,201);
 const manyDetail='/live-posts/'+manyId;
 const renderedMany=await (await videoCall(manyDetail)).text();
 assert.match(renderedMany,new RegExp('첫 문단[\\s\\S]*width="410"[^>]*'+photoB+'[\\s\\S]*'+videoA+'[\\s\\S]*두 번째 문단[\\s\\S]*width="220"[^>]*'+photoA+'[\\s\\S]*'+videoB));
+assert.match(renderedMany, /class="post-attachment-align" data-align="center"><img/);
+assert.match(renderedMany, /class="post-attachment-align" data-align="right"><video/);
+assert.doesNotMatch(renderedMany, /data-align="wrong"/);
 assert.deepEqual(Buffer.from(await (await videoCall(photoUrlB)).arrayBuffer()),pixels);
 assert.equal((await videoCall(manyPost+'/video/'+videoB)).status,302);
 const auth=await (await videoCall(manyPost+'/manage','POST',null,passwordOnly)).json();
+assert.deepEqual(auth.post.format.filter(block=>block.media).map(block=>block.align||'left'),['center','right','left','left']);
 assert.deepEqual(auth.post.attachments.map(asset=>asset.id),[photoB,videoA,photoA,videoB]);
-const kept={...many,format:[mediaBlock(photoA),paragraph('첫 문단'),mediaBlock(videoB),paragraph('두 번째 문단')],attachments:[{id:photoA,kind:'photo',width:300},{id:videoB,kind:'video'}]};
+const kept={...many,format:[mediaBlock(photoA,'right'),paragraph('첫 문단'),mediaBlock(videoB,'center'),paragraph('두 번째 문단')],attachments:[{id:photoA,kind:'photo',width:300},{id:videoB,kind:'video'}]};
 assert.equal((await videoCall(manyPost,'PUT',kept,{'X-Loop-Post-Grant':auth.grant})).status,200);
 assert.equal((await videoCall(photoUrlB)).status,404);
 assert.ok(![...records.keys()].some(key=>key.endsWith('/'+photoB)));
@@ -538,7 +542,7 @@ try{
   assert.equal(liveScheduled.status,200);
   const liveHtml=await liveScheduled.text();
   assert.doesNotMatch(liveHtml,/<span>운영팀<\/span>/);
-  assert.match(liveHtml,/text-align:center.*font-weight:700;font-style:italic;text-decoration:underline;font-size:24px;background-color:#fff1a8/);
+  assert.match(liveHtml,/text-align:center" data-text-align="center.*font-weight:700;font-style:italic;text-decoration:underline;font-size:24px;background-color:#fff1a8/);
   assert.match(liveHtml,/<img class="attach" alt="첨부 이미지" width="260"[\s\S]*<video class="attach"/);
   assert.match(liveHtml,/data-count="views">1</);
   const first=simulatedViews(scheduledId,planned.publishAt,planned.publishAt);

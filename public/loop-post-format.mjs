@@ -19,7 +19,8 @@ export function normalizePostFormat(value) {
     if (block?.media !== undefined) {
       if (typeof block.media !== 'string' || (!['photo','video'].includes(block.media) && !postAttachmentId.test(block.media)) || media.has(block.media) || media.size>=maxPostAttachments) return undefined;
       media.add(block.media);
-      blocks.push({media:block.media});
+      const align=postAlignments.includes(block.align)?block.align:'left';
+      blocks.push({media:block.media,...(align!=='left'&&{align})});
       continue;
     }
     if (!Array.isArray(block?.runs)) return undefined;
@@ -47,7 +48,7 @@ const escape = value => value.replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;
 
 export function postFormatMarkup(format, links = true, mediaMarkup = () => '') {
   return (normalizePostFormat(format) || []).map(block => {
-    if (block.media) return mediaMarkup(block.media);
+    if (block.media) return mediaMarkup(block.media,block.align||'left');
     const content = block.runs.map(({text,bold,italic,underline,size,background}) => {
       const style = [
         bold && 'font-weight:700', italic && 'font-style:italic', underline && 'text-decoration:underline',
@@ -59,6 +60,6 @@ export function postFormatMarkup(format, links = true, mediaMarkup = () => '') {
         : escape(part.text)).join('');
       return style ? '<span style="'+style+'">'+rendered+'</span>' : rendered;
     }).join('');
-    return '<div class="published post-rich-block" style="text-align:'+block.align+'">'+(content||'<br>')+'</div>';
+    return '<div class="published post-rich-block" style="text-align:'+block.align+'" data-text-align="'+block.align+'">'+(content||'<br>')+'</div>';
   }).join('');
 }

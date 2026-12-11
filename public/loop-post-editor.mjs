@@ -17,7 +17,7 @@ function formatFromEditor(editor) {
       if (!(child instanceof HTMLElement)) continue;
       if (child.dataset.postMedia) {
         if (!current.runs.length && blocks.at(-1) === current) blocks.pop();
-        blocks.push({media:child.dataset.postMedia});
+        blocks.push({media:child.dataset.postMedia,align:child.dataset.mediaAlign});
         line(align);
         continue;
       }
@@ -56,16 +56,96 @@ export function mountPostEditor({ node, textarea, initial, assets, onError, trad
   editor.setAttribute('aria-label','내용');
   editor.setAttribute('aria-multiline','true');
   editor.dataset.placeholder = textarea.placeholder;
-  const media = new Map();
+  const media = new Map(), alignmentButtons = new Map();
+  const dropLine=node('div','','post-media-drop-line');
+  dropLine.hidden=true;dropLine.setAttribute('aria-hidden','true');
   const mediaNames = {photo:'사진',video:'동영상'};
   function paragraph(text='') {
     const line=node('div',text);
     if(!text)line.append(node('br'));
     return line;
   }
-  if (initial) editor.innerHTML = postFormatMarkup(initial, false, kind=>'<div data-post-media="'+kind+'"></div>');
+  if (initial) editor.innerHTML = postFormatMarkup(initial, false, (id,align)=>'<div data-post-media="'+id+'" data-media-align="'+align+'"></div>');
   else if(textarea.value)editor.append(...textarea.value.split('\n').map(paragraph));
-  let dragBlock, dropTarget;
+  let selectedMedia, drag, scrollFrame;
+  const alignmentCommands={justifyLeft:'left',justifyCenter:'center',justifyRight:'right'};
+
+  function selectMedia(block) {
+    if(selectedMedia!==block){
+      selectedMedia?.classList.remove('is-selected');
+      selectedMedia=block;
+      selectedMedia?.classList.add('is-selected');
+    }
+    for(const [align,button] of alignmentButtons){
+      if(block)button.setAttribute('aria-pressed',String(block.dataset.mediaAlign===align));
+      else button.removeAttribute('aria-pressed');
+    }
+  }
+
+  function positionBlock(block,x,y) {
+    const area=editor.getBoundingClientRect();
+    if(x<area.left||x>area.right||y<area.top||y>area.bottom)return null;
+    const source=block.getBoundingClientRect();
+    if(y>=source.top&&y<=source.bottom)return null;
+    for(const target of editor.childNodes){
+      if(target===block)continue;
+      let rect;
+      if(target.nodeType===Node.TEXT_NODE){
+        const range=document.createRange();range.selectNode(target);rect=range.getBoundingClientRect();
+      }else rect=target.getBoundingClientRect();
+      if(y<(rect.top+rect.bottom)/2)return {target,before:true,y:rect.top};
+    }
+    return {target:null,before:false,y:editor.lastElementChild?.getBoundingClientRect().bottom||area.top};
+  }
+
+  function updateDrop(){
+    drag.position=positionBlock(drag.block,drag.x,drag.y);
+    dropLine.hidden=!drag.position;
+    if(drag.position)dropLine.style.top=drag.position.y-wrapper.getBoundingClientRect().top+'px';
+  }
+
+  function scrollNearEdge(){
+    if(!drag?.moving)return;
+    const margin=56;
+    const direction=drag.y<margin?-1:drag.y>innerHeight-margin?1:0;
+    if(direction){
+      window.scrollBy(0,direction*14);
+      updateDrop();
+    }
+    scrollFrame=requestAnimationFrame(scrollNearEdge);
+  }
+
+  function beginDrag(event,block) {
+    if(event.button!==0||!event.isPrimary)return;
+    event.preventDefault();
+    selectMedia(block);
+    block.focus({preventScroll:true});
+    drag={block,id:event.pointerId,startX:event.clientX,startY:event.clientY};
+    event.currentTarget.setPointerCapture(event.pointerId);
+  }
+
+  function moveDrag(event){
+    if(drag?.id!==event.pointerId)return;
+    if(!drag.moving){
+      if(Math.hypot(event.clientX-drag.startX,event.clientY-drag.startY)<5)return;
+      drag.moving=true;
+      drag.block.classList.add('is-moving');
+      scrollFrame=requestAnimationFrame(scrollNearEdge);
+    }
+    drag.x=event.clientX;drag.y=event.clientY;
+    updateDrop();
+  }
+
+  function endDrag(event,commit){
+    if(drag?.id!==event.pointerId)return;
+    const {block,moving}=drag;
+    const position=commit&&moving?positionBlock(block,event.clientX,event.clientY):null;
+    if(position?.target)position.target.before(block);
+    else if(position)editor.append(block);
+    drag=null;cancelAnimationFrame(scrollFrame);dropLine.hidden=true;
+    block.classList.remove('is-moving');
+    if(moving&&position)block.focus({preventScroll:true});
+  }
 
   function insertAt(block, savedRange) {
     const range = savedRange?.cloneRange();
@@ -99,6 +179,9 @@ export function mountPostEditor({ node, textarea, initial, assets, onError, trad
     const id=asset.id||crypto.randomUUID();
     const block=node('div','','post-editor-media');
     block.contentEditable='false';block.dataset.postMedia=id;
+    block.dataset.mediaAlign=placeholder?.dataset.mediaAlign||'left';
+    block.tabIndex=0;block.setAttribute('role','group');block.setAttribute('aria-label',mediaNames[kind]+' 첨부물');
+    block.onfocus=()=>selectMedia(block);
     const frame=node('div','','post-editor-media-frame');
     const player=node(kind==='photo'?'img':'video');
     player.draggable=false;
@@ -108,37 +191,33 @@ export function mountPostEditor({ node, textarea, initial, assets, onError, trad
     if(src)player.src=src;
     frame.append(player);
     block.append(frame);
+    const surface=kind==='photo'?player:node('div','','post-video-drag-surface');
+    if(kind==='video'){
+      surface.setAttribute('aria-hidden','true');
+      frame.append(surface);
+      player.onfocus=()=>selectMedia(block);
+    }
+    surface.classList.add('post-media-drag-surface');
+    surface.onpointerdown=event=>beginDrag(event,block);
+    surface.onpointermove=moveDrag;
+    surface.onpointerup=event=>endDrag(event,true);
+    surface.onlostpointercapture=event=>endDrag(event,false);
+    block.onkeydown=event=>{
+      if(event.target!==block||!['ArrowUp','ArrowDown'].includes(event.key))return;
+      event.preventDefault();
+      if(event.key==='ArrowUp')block.previousSibling?.before(block);
+      else block.nextSibling?.after(block);
+      block.focus({preventScroll:true});
+    };
     const actions=node('div','','post-editor-media-actions');
-    const move=node('button','↕'),remove=node('button','×');
-    for(const button of [move,remove])button.type='button';
-    move.draggable=true;move.title=mediaNames[kind]+' 이동';move.setAttribute('aria-label',move.title);
-    move.onpointerdown=()=>remember();
-    move.ondragstart=event=>{dragBlock=block;event.dataTransfer.setData('text/plain',kind);event.dataTransfer.effectAllowed='move';};
-    move.ondragend=()=>{dragBlock=null;clearDrop();};
-    function shift(up) {
-      if(up)block.previousElementSibling?.before(block);
-      else block.nextElementSibling?.after(block);
-      move.focus();
-    }
-    const directions=node('div','','post-editor-media-directions');
-    directions.hidden=true;
-    move.setAttribute('aria-expanded','false');
-    move.onclick=()=>{
-      directions.hidden=!directions.hidden;
-      move.setAttribute('aria-expanded',String(!directions.hidden));
-    };
-    for(const [label,up] of [['위로 이동',true],['아래로 이동',false]]){
-      const direction=node('button',label);direction.type='button';
-      direction.onclick=()=>{shift(up);directions.hidden=true;move.setAttribute('aria-expanded','false');};
-      directions.append(direction);
-    }
-    move.onkeydown=event=>{
-      if(!['ArrowUp','ArrowDown'].includes(event.key))return;
-      event.preventDefault();shift(event.key==='ArrowUp');
-    };
+    const remove=node('button','×');remove.type='button';
     remove.title=mediaNames[kind]+' 삭제';remove.setAttribute('aria-label',remove.title);
-    remove.onclick=()=>{if(asset.file)URL.revokeObjectURL(src);media.delete(id);block.remove();editor.focus();remember();};
-    actions.append(move,remove,directions); frame.append(actions);
+    remove.onclick=()=>{
+      if(asset.file)URL.revokeObjectURL(src);
+      if(selectedMedia===block)selectMedia(null);
+      media.delete(id);block.remove();editor.focus();remember();
+    };
+    actions.append(remove);frame.append(actions);
     if(kind==='photo'){
       const handle=node('button','↘','post-image-resize');
       handle.type='button';handle.setAttribute('aria-label','이미지 크기 조절');
@@ -205,14 +284,6 @@ export function mountPostEditor({ node, textarea, initial, assets, onError, trad
     return button;
   }
 
-  function clearDrop() { dropTarget?.classList.remove('media-drop-before','media-drop-after');dropTarget=null; }
-  function dropPosition(event) {
-    let target=event.target;
-    while(target&&target!==editor&&target.parentNode!==editor)target=target.parentNode;
-    if(!target||target===editor||target===dragBlock)return null;
-    const rect=target.getBoundingClientRect();
-    return {target,before:event.clientY<rect.top+rect.height/2};
-  }
   let priorSelection;
   function remember() {
     const selection = getSelection();
@@ -221,6 +292,12 @@ export function mountPostEditor({ node, textarea, initial, assets, onError, trad
     }
   }
   function apply(command, value) {
+    const align=alignmentCommands[command];
+    if(align&&selectedMedia?.isConnected){
+      selectedMedia.dataset.mediaAlign=align;
+      selectMedia(selectedMedia);
+      return;
+    }
     editor.focus();
     if (priorSelection && editor.contains(priorSelection.commonAncestorContainer)) {
       const selection = getSelection(); selection.removeAllRanges(); selection.addRange(priorSelection);
@@ -236,12 +313,13 @@ export function mountPostEditor({ node, textarea, initial, assets, onError, trad
     const control=node('button',text);control.type='button';control.title=label;control.setAttribute('aria-label',label);
     control.onmousedown=event=>event.preventDefault();
     control.onclick=()=>apply(command);
+    if(alignmentCommands[command])alignmentButtons.set(alignmentCommands[command],control);
     toolbar.append(control);
   }
   function select(label, entries, applyValue) {
-    const control=node('select');
+    const control=node('select','','post-editor-font-size');
     control.setAttribute('aria-label',label);
-    control.append(node('option',label));control.firstElementChild.value='';
+    control.append(node('option','크기'));control.firstElementChild.value='';
     for (const [value,name] of entries) { const option=node('option',name);option.value=value;control.append(option); }
     control.onpointerdown=remember;
     control.onchange=()=>{if(control.value)applyValue(control.value);control.value='';};
@@ -269,13 +347,11 @@ export function mountPostEditor({ node, textarea, initial, assets, onError, trad
     mediaBlock(asset.kind,asset,placeholder);
   }
   for(const item of placeholders)if(item.parentNode)item.remove();
-  editor.addEventListener('dragover',event=>{
-    event.preventDefault();
-    if(!dragBlock)return;
-    event.dataTransfer.dropEffect='move';
-    clearDrop();
-    const position=dropPosition(event);
-    if(position){dropTarget=position.target;dropTarget.classList.add(position.before?'media-drop-before':'media-drop-after');}
+  editor.addEventListener('pointerdown',event=>{
+    if(!event.target.closest('[data-post-media]'))selectMedia(null);
+  });
+  editor.addEventListener('focusin',event=>{
+    if(event.target===editor)selectMedia(null);
   });
   editor.addEventListener('pointerup',remember);
   editor.addEventListener('keyup',remember);
@@ -284,18 +360,10 @@ export function mountPostEditor({ node, textarea, initial, assets, onError, trad
     event.preventDefault();
     document.execCommand('insertText',false,event.clipboardData?.getData('text/plain')||'');
   });
-  editor.addEventListener('drop',event=>{
-    event.preventDefault();
-    if(dragBlock){
-      const position=dropPosition(event);
-      if(position)position.target[position.before?'before':'after'](dragBlock);
-      else if(event.target===editor)editor.append(dragBlock);
-    }
-    clearDrop();
-  });
-  editor.addEventListener('dragleave',event=>{if(!editor.contains(event.relatedTarget))clearDrop();});
+  editor.addEventListener('dragover',event=>event.preventDefault());
+  editor.addEventListener('drop',event=>event.preventDefault());
   textarea.required=false;textarea.hidden=true;
-  textarea.after(wrapper);wrapper.append(toolbar,editor);
+  textarea.after(wrapper);wrapper.append(toolbar,editor,dropLine);
   return {
     focus:()=>editor.focus(),
     setTrade:trade=>{videoButton.hidden=trade;},

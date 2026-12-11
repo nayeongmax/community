@@ -58,6 +58,7 @@ body .compose-page {
 .compose-page [role="alert"]:empty { display: none; }
 
 .post-editor {
+  position: relative;
   overflow: hidden;
   border: 1px solid var(--line);
   border-radius: 12px;
@@ -66,18 +67,22 @@ body .compose-page {
 .post-editor:focus-within { border-color: #739ce3; }
 .post-editor-tools {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
-  gap: 6px;
-  padding: 8px;
+  gap: 4px;
+  padding: 6px 8px;
+  overflow-x: auto;
+  scrollbar-width: thin;
   border-bottom: 1px solid var(--line);
   background: #f6f9fe;
 }
 .post-editor-tools button, .post-editor-tools select {
   width: auto;
-  min-width: 34px;
-  min-height: 34px;
-  padding: 4px 8px;
+  flex: none;
+  min-width: 28px;
+  min-height: 30px;
+  padding: 3px 6px;
+  white-space: nowrap;
   margin: 0;
   font-size: 13px;
 }
@@ -96,16 +101,17 @@ body .compose-page {
 .compose-page .form-panel textarea[hidden] { display: none; }
 .post-editor-palette {
   display: flex;
-  gap: 6px;
+  flex: none;
+  gap: 4px;
   align-items: center;
-  padding: 0 9px;
+  padding: 0 6px;
   border-inline: 1px solid var(--line);
 }
 .post-editor-tools .post-editor-swatch {
   min-width: 0;
   min-height: 0;
-  width: 22px;
-  height: 22px;
+  width: 19px;
+  height: 19px;
   padding: 0;
   border: 1px solid #bac9de;
   border-radius: 50%;
@@ -114,7 +120,9 @@ body .compose-page {
 .post-editor-swatch:last-child { background: linear-gradient(135deg, #fff 46%, #c16277 47% 53%, #fff 54%); }
 .post-editor-swatch:hover { box-shadow: 0 0 0 2px #dce8fa; }
 .post-editor-tools input[hidden], .post-editor-tools button[hidden] { display: none; }
-.post-editor-media { position: relative; padding: 8px 0; }
+.post-editor-media { display: flex; padding: 8px 0; outline: none; }
+.post-editor-media[data-media-align="center"] { justify-content: center; }
+.post-editor-media[data-media-align="right"] { justify-content: flex-end; }
 .post-editor-media-frame {
   position: relative;
   width: fit-content;
@@ -145,7 +153,6 @@ body .compose-page {
   background: #172746e8;
   color: #fff;
 }
-.post-editor-media-actions button[draggable] { cursor: grab; }
 .post-editor-media .post-image-resize {
   position: absolute;
   bottom: 7px;
@@ -167,18 +174,12 @@ body .compose-page {
 .compose-tag-list button { border: 0; width: 25px; height: 25px; padding: 0; background: transparent; color: inherit; font-size: 15px; }
 .compose-tag-error { margin: 0; color: #a03242; font-size: 13px; }
 .compose-tag-error:empty, .compose-tag-list:empty { display: none; }
-.post-editor-media-directions {
-  position: absolute;
-  z-index: 1;
-  right: 0;
-  top: 38px;
-  display: grid;
-  gap: 3px;
-  width: max-content;
-  padding: 4px;
-  border-radius: 8px;
-  background: #172746;
-}
-.post-editor-media-directions[hidden] { display: none; }
-.post-editor-media-directions button { width: auto; padding: 0 9px; border: 0; border-radius: 4px; font: inherit; font-size: 13px; }
-.post-editor-media-directions button:hover { background: #30517c; }
+
+.compose-page .form-panel .post-editor-tools .post-editor-font-size { width: 64px; flex-basis: 64px; }
+.post-editor-tools [aria-pressed="true"] { color: var(--accent); background: var(--soft); border-color: #90afe5; }
+.post-editor-media.is-selected .post-editor-media-frame { outline: 2px solid #4b83e4; outline-offset: 3px; border-radius: 10px; }
+.post-editor-media.is-moving .post-editor-media-frame { opacity: .55; }
+.post-media-drag-surface { cursor: grab; touch-action: none; user-select: none; }
+.is-moving .post-media-drag-surface { cursor: grabbing; }
+.post-video-drag-surface { position: absolute; inset: 0 0 clamp(28px, 20%, 46px); }
+.post-media-drop-line { position: absolute; inset-inline: 14px; z-index: 2; height: 3px; border-radius: 4px; background: #3f77db; pointer-events: none; }

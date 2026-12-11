@@ -498,10 +498,12 @@ function entryAttachments(entry){
 }
 function showEntry(cafe,entry){
  if(!canReadPost(cafe,entry))return;
- const body=postBody(entry.body,entry.format,id=>'<div data-post-media="'+id+'"></div>'),items=[body];
+ const body=postBody(entry.body,entry.format,(id,align)=>'<div class="post-attachment-align" data-post-media="'+id+'" data-align="'+align+'"></div>'),items=[body];
  function place(id,...elements){
   const marker=body.querySelector('[data-post-media="'+id+'"]');
-  if(marker)marker.replaceWith(...elements);else items.push(...elements);
+  if(marker?.dataset.align==='left')marker.replaceWith(...elements);
+  else if(marker)marker.append(...elements);
+  else items.push(...elements);
  }
  if(allowed('media:'+postKeyFor(cafe,entry))){
   for(const asset of entryAttachments(entry)){
@@ -708,7 +710,7 @@ function compose(cafe,editing,section,backHref,recoveryGrant,scheduled=false){co
    if(file&&livePublishing()){
     if(saved.id==='photo'||saved.id==='video'){
      const previousId=saved.id;saved.id=asset.uploadId||=crypto.randomUUID();
-     entry.format=entry.format.map(block=>block.media===previousId?{media:saved.id}:block);
+     entry.format=entry.format.map(block=>block.media===previousId?{...block,media:saved.id}:block);
     }
     if(asset.kind==='photo')await uploadPostPhoto(publicationId,{id:saved.id,mime:asset.mime||file.type,file},status,recoveryGrant,entry.editingSchedule);
     else {
