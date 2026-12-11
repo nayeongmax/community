@@ -121,6 +121,7 @@ assert.ok(html.includes('본문 &lt;그대로&gt;'));
 assert.ok(html.includes('</p><p class="published">다음 문장.'));
 assert.ok(html.includes('<li>#재택업무</li><li>#일정관리</li>'));
 assert.ok(html.includes('<span>익명</span>'));
+assert.match(html, /data-post-actions><summary aria-label="게시글 관리">···<\/summary>/);
 assert.ok(!html.includes('LOOP 운영팀 시작글'));
 const namedId = 'f5cbff98-9a19-4877-a391-2a7320297565';
 const namedPath = '/api/public-posts/'+namedId;
@@ -171,7 +172,7 @@ assert.equal(comment.passwordProtected,true);
 assert.ok(!Object.hasOwn(comment,'password'));
 assert.ok(comment.own);
 assert.ok(!('owner' in comment));
-state = await (await send({ type: 'comment', body: '답글', parent: comment.id, password: 'reply-fixture' }, visitorB)).json();
+state = await (await send({ type: 'comment', body: '답글', parent: comment.id, author:'둘째 독자', password: 'reply-fixture' }, visitorB)).json();
 assert.equal(state.commentCount, 2);
 assert.equal(state.comments[1].parent, comment.id);
 assert.equal(state.comments[0].own, false);
@@ -210,9 +211,9 @@ const sampleCookie = { Cookie: samplePage.headers.get('set-cookie').split(';')[0
 const sampleState = await samplePage.json();
 assert.equal(sampleState.commentCount, 2);
 assert.equal(sampleState.comments[1].parent, sampleState.comments[0].id);
-const sampleReply = await call(sample, 'POST', { type:'comment', body:'익명 참여', parent:sampleState.comments[0].id, password:'anon-fixture' }, sampleCookie);
+const sampleReply = await call(sample, 'POST', { type:'comment', body:'익명 참여', author:'비회원', parent:sampleState.comments[0].id, password:'anon-fixture' }, sampleCookie);
 assert.equal(sampleReply.status, 200);
-assert.equal((await sampleReply.json()).comments.at(-1).author, '익명');
+assert.equal((await sampleReply.json()).comments.at(-1).author, '비회원');
 const secondReader = await (await call(sample,'GET',undefined,visitorB)).json();
 assert.equal(secondReader.comments.at(-1).body,'익명 참여');
 assert.equal(secondReader.comments.at(-1).own,false);
@@ -433,6 +434,55 @@ assert.equal((await videoCall(videoPost,'DELETE',null,videoHeaders)).status,204)
 assert.ok(!uploaded.has(target.path));
 assert.equal((await videoCall(videoAPI)).status,404);
 console.log('Direct video publishing, separate browser playback, member access, and attachment removal verified.');
+const ownedId='774583b3-aa30-45d3-9875-61eebb9fadde';
+const ownedPath='/api/public-posts/'+ownedId;
+const ownedDetail='/live-posts/'+ownedId;
+const memberStoreHandler=handlerFor(store,{'work-talk':'부업 수다'},origin,operatorSecret,{
+  video:media,
+  member:async request=>{
+    const cookie=request.headers.get('cookie')||'';
+    if(cookie.includes('named-member=1'))return {id:'account-1',nickname:'서버 닉네임'};
+    if(cookie.includes('other-member=1'))return {id:'account-2',nickname:'다른 회원'};
+    return null;
+  },
+});
+const memberRequest=(path,method='GET',body,headers={})=>memberStoreHandler(new Request(origin+path,{
+  method,body:body&&JSON.stringify(body),headers:{Origin:origin,'Content-Type':'application/json',...headers},
+}));
+const ownerSession={Cookie:'named-member=1'},otherSession={Cookie:'other-member=1'};
+const authorPost={title:'회원 게시글',body:'본문',boardId:'work-talk',nickname:'서버 닉네임'};
+assert.equal((await memberRequest(ownedPath,'PUT',authorPost,{...ownerSession,'X-Loop-Edit-Token':videoToken})).status,201);
+assert.match(await (await memberRequest(ownedDetail)).text(),/data-post-actions hidden/);
+assert.match(await (await memberRequest(ownedDetail,'GET',undefined,ownerSession)).text(),/data-post-actions><summary/);
+assert.deepEqual(await (await memberRequest(ownedPath+'/manage','GET',undefined,ownerSession)).json(),{canManage:true,passwordRequired:false});
+assert.equal((await memberRequest(ownedPath+'/manage','POST',null,otherSession)).status,403);
+assert.equal((await memberRequest(ownedPath+'/manage','POST',null,ownerSession)).status,200);
+assert.equal((await memberRequest(ownedPath,'PUT',{...authorPost,title:'수정한 제목'},{...otherSession,'X-Loop-Edit-Token':videoToken})).status,403);
+assert.equal((await memberRequest(ownedPath,'PUT',{...authorPost,title:'수정한 제목'},ownerSession)).status,200);
+const discussionPath=ownedPath+'/discussion';
+const visitorCookie=(await memberRequest(discussionPath)).headers.get('set-cookie').split(';')[0];
+const anotherVisitor=(await memberRequest(discussionPath)).headers.get('set-cookie').split(';')[0];
+const ownerDiscussion={Cookie:ownerSession.Cookie+'; '+visitorCookie};
+const ownerOtherBrowser={Cookie:ownerSession.Cookie+'; '+anotherVisitor};
+const strangerDiscussion={Cookie:otherSession.Cookie+'; '+visitorCookie};
+assert.equal((await (await memberRequest(discussionPath,'GET',undefined,ownerDiscussion)).json()).memberComment,true);
+assert.equal((await (await memberRequest(discussionPath,'GET',undefined,{Cookie:visitorCookie})).json()).memberComment,false);
+assert.equal((await memberRequest(discussionPath,'POST',{type:'comment',body:'비회원',password:'1234'},{Cookie:visitorCookie})).status,400);
+assert.equal((await memberRequest(discussionPath,'POST',{type:'comment',author:'비회원',body:'비회원'},{Cookie:visitorCookie})).status,400);
+const asMember=await (await memberRequest(discussionPath,'POST',{type:'comment',body:'회원 댓글',author:'가짜 이름'},ownerDiscussion)).json();
+const ownComment=asMember.comments[0];
+assert.equal(ownComment.author,'서버 닉네임');
+assert.equal(ownComment.passwordProtected,false);
+assert.equal((await memberRequest(discussionPath,'POST',{type:'edit',id:ownComment.id,body:'가로챈 수정'},strangerDiscussion)).status,403);
+assert.equal((await memberRequest(discussionPath,'POST',{type:'edit',id:ownComment.id,body:'다른 브라우저에서 수정'},ownerOtherBrowser)).status,200);
+const replyFromMember=await memberRequest(discussionPath,'POST',{type:'comment',parent:ownComment.id,body:'회원 답글'},strangerDiscussion);
+assert.equal(replyFromMember.status,200);
+assert.equal((await replyFromMember.json()).comments[1].author,'다른 회원');
+assert.equal((await memberRequest(discussionPath,'POST',{type:'comment',parent:ownComment.id,body:'비회원 답글',author:'비회원',password:'1234'},{Cookie:anotherVisitor})).status,200);
+assert.equal((await memberRequest(ownedPath,'DELETE',null,otherSession)).status,403);
+assert.equal((await memberRequest(ownedPath,'DELETE',null,ownerSession)).status,204);
+console.log('Authenticated post ownership, member comments, and required guest credentials verified.');
+
 
 const manyId='ef0874f3-e6be-4dd3-b142-939a890a7515';
 const manyPost='/api/public-posts/'+manyId;
@@ -567,7 +617,7 @@ const guestCall=(path,method='GET',body,headers={})=>guestBoards(new Request(ori
 const groupbuyStart=await guestCall(groupbuy);
 assert.equal(groupbuyStart.status,200);
 const groupbuyVisitor={Cookie:groupbuyStart.headers.get('set-cookie').split(';')[0]};
-const groupbuyReply={type:'comment',body:'공구 익명 답글',parent:(await groupbuyStart.json()).comments[0].id};
+const groupbuyReply={type:'comment',author:'비회원',body:'공구 익명 답글',parent:(await groupbuyStart.json()).comments[0].id};
 assert.equal((await guestCall(groupbuy,'POST',groupbuyReply,groupbuyVisitor)).status,400);
 assert.equal((await guestCall(groupbuy,'POST',{...groupbuyReply,password:'anon-fixture'},groupbuyVisitor)).status,200);
 const groupbuyPost='/api/public-posts/774583b3-aa30-45d3-9875-61eebb9fab30';

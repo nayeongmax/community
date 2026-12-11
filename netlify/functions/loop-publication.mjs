@@ -1,7 +1,7 @@
 import { getStore } from '@netlify/blobs';
 import { handlerFor } from '../../lib/loop-live-publication.mjs';
 import { postVideoStorage } from '../../lib/loop-post-video.mjs';
-import { hasLoopMember } from '../../lib/loop-auth.mjs';
+import { getLoopMember } from '../../lib/loop-auth.mjs';
 import { configuredLoopOperator } from '../../lib/loop-operator.mjs';
 
 const boardPolicy = {
@@ -21,5 +21,5 @@ export default (request, context) => {
   if (production) videoStorage ??= postVideoStorage();
   const operator = production ? configuredLoopOperator(process.env) : undefined;
   return handlerFor(getStore({ name, consistency:'strong' }), boardPolicy, canonical, operator?.secret,
-    operator ? { video: videoStorage, member: hasLoopMember, operatorLogin:operator.username, operatorPassword:operator.password } : undefined)(request);
+    operator ? { video: videoStorage, member: getLoopMember, operatorLogin:operator.username, operatorPassword:operator.password } : undefined)(request);
 };

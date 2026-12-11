@@ -2,6 +2,28 @@ import { mountPostViews } from '/loop-view-simulation.mjs';
 import { mountPostBanner } from '/loop-operator-ui.mjs';
 import { rememberActivity } from '/loop-account-ui.mjs';
 
+export async function postAuthorToken(actor,id) {
+  const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(actor+'|'+id));
+  return Array.from(new Uint8Array(bytes),byte=>byte.toString(16).padStart(2,'0')).join('');
+}
+
+export function mountPostActions(menu,id) {
+  if(menu.hidden&&id){
+    (async()=>{
+      let actor;
+      try{actor=localStorage.getItem('loop-preview-actor-v1');}catch{}
+      const headers=actor?{'X-Loop-Edit-Token':await postAuthorToken(actor,id)}:{};
+      const response=await fetch('/api/public-posts/'+encodeURIComponent(id)+'/manage',{headers});
+      if(response.ok&&(await response.json()).canManage)menu.hidden=false;
+    })().catch(()=>{});
+  }
+  menu.addEventListener('keydown',event=>{
+    if(event.key==='Escape'&&menu.open){event.preventDefault();menu.open=false;menu.querySelector('summary').focus();}
+  });
+  menu.addEventListener('focusout',event=>{if(!menu.contains(event.relatedTarget))menu.open=false;});
+}
+
+
 export function commentComposer(field, submit, label, placeholder) {
   const row = document.createElement('div');
   row.className = 'comment-composer';
@@ -112,11 +134,12 @@ export function mountDiscussion(article, endpoint, initializeSession = false, vi
     const { parent, editing } = options;
     const form = element('form', '', 'comment-form');
     const author = element('input');
-    const authorLabel = element('label', '닉네임 (선택)');
+    const authorLabel = element('label', '닉네임');
     author.maxLength = 24;
-    author.placeholder = '익명';
+    author.required = true;
     authorLabel.append(author);
-    const password = (!editing || editing.passwordProtected) ? passwordField(Boolean(editing)) : null;
+    author.oninput=()=>author.setCustomValidity('');
+    const password = (editing ? editing.passwordProtected : !discussion.memberComment) ? passwordField(Boolean(editing)) : null;
     if (password) {
       const credentials = element('div', '', 'comment-credentials');
       if (!editing) credentials.append(authorLabel);
@@ -141,9 +164,10 @@ export function mountDiscussion(article, endpoint, initializeSession = false, vi
         field.focus();
         return;
       }
+      if(!editing&&password&&!author.value.trim()){author.setCustomValidity('닉네임을 입력해 주세요.');author.reportValidity();return;}
       const action = editing
         ? { type: 'edit', id: editing.id, body: field.value, password: password?.input.value }
-        : { type: 'comment', parent, author: author.value, body: field.value, password: password.input.value };
+        : { type: 'comment', parent, author: author.value, body: field.value, password: password?.input.value };
       change(action, () => {
         field.value = '';
         if (password) password.input.value = '';
@@ -298,5 +322,6 @@ export function mountDiscussion(article, endpoint, initializeSession = false, vi
 }
 
 const publicArticle = document.querySelector('[data-post-id]');
+if (publicArticle?.querySelector('[data-post-actions]')) mountPostActions(publicArticle.querySelector('[data-post-actions]'),publicArticle.dataset.postId);
 if (publicArticle) mountPostBanner(publicArticle.querySelector('[data-loop-post-banner]'));
 if (publicArticle) mountDiscussion(publicArticle, '/api/public-posts/'+encodeURIComponent(publicArticle.dataset.postId)+'/discussion',false,{id:publicArticle.dataset.postId,startedAt:Number(publicArticle.dataset.viewSince)});

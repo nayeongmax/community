@@ -17,7 +17,7 @@ import { articleLinks, articleParagraphs, displayHashtags, postNickname, tradePr
 import { createPromoCarousel } from '/loop-promo-carousel.mjs';
 import { categoryBoardOptions, categoryCatalog, categorySettings, isCategoryVisible } from '/loop-categories.mjs';
 import { sampleReplies } from '/loop-sample-replies.mjs';
-import { commentComposer, mountDiscussion } from '/loop-article.js';
+import { commentComposer, mountDiscussion, mountPostActions, postAuthorToken } from '/loop-article.js';
 import { liveAuthForm, loadLoopMember, logoutLoopMember, saveLoopMember } from '/loop-auth-ui.mjs';
 import { boardHref, boardPathId, boardPagination, boardViewMode, galleryPageSize } from '/loop-board-navigation.mjs';
 import { managePostBanners, mountPostBanner, operatorRequest } from '/loop-operator-ui.mjs';
@@ -225,15 +225,20 @@ function discussion(cafe,key){
   return true
  }
  function commentForm(parent){
-  const form=node('form','','comment-form'),field=node('textarea'),submit=node('button',parent?'답글 등록':'댓글 등록'),nickname=node('input'),nicknameLabel=node('label','닉네임 (선택)');
-  nickname.maxLength=24;nickname.placeholder='익명';nicknameLabel.append(nickname);field.required=true;field.maxLength=800;field.rows=2;const password=commentPassword();const credentials=node('div','','comment-credentials');credentials.append(nicknameLabel,password.label);form.append(credentials,commentComposer(field,submit,parent?'답글 쓰기':'댓글 쓰기',parent?'답글을 남겨주세요.':'댓글을 남겨주세요.'));
+  const form=node('form','','comment-form'),field=node('textarea'),submit=node('button',parent?'답글 등록':'댓글 등록'),nickname=node('input'),nicknameLabel=node('label','닉네임');
+  nickname.maxLength=24;nickname.required=true;nicknameLabel.append(nickname);field.required=true;field.maxLength=800;field.rows=2;
+  const password=loggedIn?null:commentPassword();
+  if(password){const credentials=node('div','','comment-credentials');credentials.append(nicknameLabel,password.label);form.append(credentials)}
+  form.append(commentComposer(field,submit,parent?'답글 쓰기':'댓글 쓰기',parent?'답글을 남겨주세요.':'댓글을 남겨주세요.'));
   form.onsubmit=async event=>{
    event.preventDefault();const body=field.value.trim();
-   if(!body||password.input.value.trim().length<4||password.input.value.length>128){status.textContent='댓글 내용과 4~128자의 비밀번호를 입력해 주세요.';return}
+   const author=password?postNickname(nickname.value):currentProfile().nickname;
+   if(!body||!author||(password&&(password.input.value.trim().length<4||password.input.value.length>128))){status.textContent='댓글 내용과 닉네임, 4~128자의 비밀번호를 확인해 주세요.';return}
    if(submit.disabled)return;submit.disabled=true;
    try{
-    const salt=crypto.randomUUID(),hash=await guestPasswordHash(password.input.value,salt);
-    if(update(data=>({...data,comments:[...data.comments,{id:crypto.randomUUID(),parent,body,owner:actor,author:nickname.value.trim()||'익명',password:{salt,hash},createdAt:Date.now()}]})))draw()
+    const salt=password?crypto.randomUUID():null;
+    const protection=password?{salt,hash:await guestPasswordHash(password.input.value,salt)}:undefined;
+    if(update(data=>({...data,comments:[...data.comments,{id:crypto.randomUUID(),parent,body,owner:actor,author,password:protection,createdAt:Date.now()}]})))draw()
    }catch{status.textContent='댓글을 저장하지 못했습니다.'}finally{submit.disabled=false}
   };
   return {form,field}
@@ -538,10 +543,10 @@ function askGuestPassword(entry,action){
 }
 let sharedPosts=[],sampleStatuses={},publicationRequest=0,publicationLoaded=false;
 function livePublishing(){return location.protocol==='https:'&&window.loopDeployment?.livePublication===true}
-async function publicationToken(id){const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(actor+'|'+id));return Array.from(new Uint8Array(bytes),byte=>byte.toString(16).padStart(2,'0')).join('')}
+function publicationToken(id){return postAuthorToken(actor,id)}
 function publicPostId(entry){return entry.liveId||entry.id}
 async function postEditHeaders(id,password,grant){
- if(grant)return {'X-Loop-Post-Grant':grant};
+ if(grant&&grant!=='author')return {'X-Loop-Post-Grant':grant};
  const headers={'X-Loop-Edit-Token':await publicationToken(id)};
  if(password)headers['X-Loop-Post-Password']=postPasswordHeader(password);
  return headers
@@ -1035,11 +1040,22 @@ function postMeta(entry){const meta=node('p','','desc post-detail-meta');meta.ap
 function renderPostPage(cafe,entry,sample,items){const key=sample?'sample:'+cafe.id:postKeyFor(cafe,entry),view=el('view'),panel=node('article','','panel post-page loop-detail'),status=node('p','','sub loop-feedback');status.setAttribute('role','status');const back=node('a','목록으로','back');back.href=boardLink(boardFor(cafe).id);
  const copy=button('URL 복사',async()=>{try{await navigator.clipboard.writeText(entry.livePath?new URL(entry.livePath,location.href).href:location.href);status.textContent='게시글 URL을 복사했습니다.'}catch{const field=node('input');field.value=entry.livePath?new URL(entry.livePath,location.href).href:location.href;field.readOnly=true;field.setAttribute('aria-label','게시글 URL');status.replaceChildren(field);field.select()}});
  const actions=node('div','','post-title-actions');actions.append(copy);
- if(!sample)actions.append(...postActions(cafe,entry).children);
+ if(!sample){
+  const menu=node('details','','post-action-menu'),summary=node('summary','···'),options=node('div','','post-action-options');
+  summary.setAttribute('aria-label','게시글 관리');
+  const id=entry.livePath?publicPostId(entry):null;
+  if(id){
+   for(const [label,mode] of [['수정','edit'],['삭제','delete']]){
+    const link=node('a',label,'post-password-action');link.href='/loop.html#manage-post/'+id+'/'+mode;options.append(link);
+   }
+   menu.hidden=!entry.guestPassword;
+  }else options.append(...postActions(cafe,entry).children);
+  if(options.childElementCount){menu.append(summary,options);actions.append(menu);mountPostActions(menu,id)}
+ }
  const count=countView(key),heading=node('div','','post-titlebar'),tags=hashtagList(entry.tags,sample?boardFor(cafe).id:undefined);heading.append(node('h1',entry.title),actions);
  if(tags)items.splice(Math.max(0,items.length-1),0,tags);
  panel.append(node('p',boardFor(cafe).name,'member'),heading,postMeta(entry));if(validTradePrice(entry.price))panel.append(node('p',tradePriceLabel(entry.price),'loop-trade-price'));panel.append(status,...items);const views=panel.querySelector('.loop-metrics>.loop-metric:last-child');if(views&&!views.querySelector('[data-count]'))views.textContent='👁 조회 '+count;view.append(back,panel)}
-let editGrant=null,editPassword='',recoveredPost;
+let editGrant=null,editPassword='',recoveredPost,manageStatus;
 function routeManagePost(view){
  const route=location.hash;
  const match=/^#manage-post\/([a-f0-9-]{36})\/(edit|delete)$/.exec(route);
@@ -1049,7 +1065,7 @@ function routeManagePost(view){
  const panel=node('section','','panel compose-page'),head=node('div','','compose-heading');
  head.append(node('h1',mode==='edit'?'게시글 수정':'게시글 삭제'),back);panel.append(head);
  if(recoveredPost?.route===route){
-  const {post,grant}=recoveredPost;
+  const {post}=recoveredPost;const grant=recoveredPost.grant||'author';
   const cafe=boards.find(board=>board.id===post.boardId)||{id:post.boardId,section:'게시판',name:'게시판'};
   const entry={...post,liveId:id,livePath:post.path,kind:post.attachments?.find(asset=>asset.kind==='video')?.kind||post.attachments?.[0]?.kind||(post.video?'video':post.photo?'photo':undefined),media:post.video||post.photo};
   if(mode==='edit'){compose(cafe,entry,null,back.href,grant);return true}
@@ -1065,13 +1081,34 @@ function routeManagePost(view){
   },'danger');
   panel.append(node('p',post.title),status,remove);view.append(panel);return true
  }
+ const endpoint='/api/public-posts/'+id+'/manage';
+ if(manageStatus?.route!==route){
+  const check={route};
+  manageStatus=check;
+  (async()=>{
+   const headers=await postEditHeaders(id);
+   const response=await fetch(endpoint,{headers});
+   const access=await response.json().catch(()=>null);
+   if(!response.ok||!access?.canManage)throw new Error('게시글 작성자만 수정하거나 삭제할 수 있습니다.');
+   if(access.passwordRequired){check.passwordRequired=true;return}
+   const verified=await fetch(endpoint,{method:'POST',headers});
+   const data=await verified.json().catch(()=>null);
+   if(!verified.ok||data?.access!=='author')throw new Error(data?.message||'작성자 정보를 확인할 수 없습니다.');
+   if(location.hash===route)recoveredPost={...data,route};
+  })().catch(error=>{check.error=error.message})
+      .finally(()=>{if(manageStatus===check&&location.hash===route)render()});
+ }
+ if(!manageStatus.passwordRequired){
+  panel.append(node('p',manageStatus.error||'작성자 권한을 확인하는 중입니다.','sub'));
+  view.append(panel);return true;
+ }
  const form=node('form','','form-panel'),label=node('label','게시글 비밀번호'),password=node('input'),status=node('p'),submit=node('button','비밀번호 확인','primary');
  password.type='password';password.required=true;password.maxLength=128;password.autocomplete='off';
  submit.type='submit';status.setAttribute('role','alert');label.append(password);form.append(label,status,submit);
  form.onsubmit=async event=>{
   event.preventDefault();if(submit.disabled)return;submit.disabled=true;
   try{
-   const response=await fetch('/api/public-posts/'+id+'/manage',{method:'POST',headers:{'X-Loop-Post-Password':postPasswordHeader(password.value)}});
+   const response=await fetch(endpoint,{method:'POST',headers:{'X-Loop-Post-Password':postPasswordHeader(password.value)}});
    const data=await response.json().catch(()=>null);
    if(!response.ok)throw new Error(data?.message||'이 게시글의 비밀번호를 확인할 수 없습니다.');
    if(location.hash!==route)return;
@@ -1441,6 +1478,7 @@ function render(){for(const src of playingUrls)URL.revokeObjectURL(src);playingU
  if(scheduleDraft&&location.hash!=='#write/scheduled/'+scheduleDraft.id)scheduleDraft=null;
  galleryObserver?.disconnect();galleryPreviews.clear();for(const url of galleryObjectUrls)URL.revokeObjectURL(url);galleryObjectUrls.clear();
  if(recoveredPost?.route!==location.hash)recoveredPost=undefined;
+ if(manageStatus?.route!==location.hash)manageStatus=undefined;
  renderBanners();el('account').hidden=loggedIn||operatorSession.signedIn;el('guestMy').hidden=loggedIn||operatorSession.signedIn;accountViews.sync();syncHeaderCategories();el('adAdmin').hidden=!operatorSession.signedIn;operatorLogoutButton.hidden=!operatorSession.signedIn;const view=el('view'),adSlots=el('adSlots');if(view.contains(adSlots))view.before(adSlots);view.replaceChildren();if(editGrant!==location.hash){editGrant=null;editPassword=''}
  if(location.hash==='#my/profile')history.replaceState(null,'','#my');
  const composing=writing(),accountPage=['#my','#notifications'].includes(location.hash);
