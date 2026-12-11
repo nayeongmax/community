@@ -679,7 +679,7 @@ const bannerKeys={home:bannerKey,post:'loop-preview-post-ad-slots-v1',sidebar:'l
 const labels=['왼쪽 배너','오른쪽 배너'];
 function loadBanners(placement='home'){try{const stored=JSON.parse(storage.get(bannerKeys[placement],'[]'));return labels.map((_,index)=>Array.isArray(stored?.[index])?stored[index]:stored?.[index]?[{...stored[index],id:'legacy-'+index}]:[])}catch{return [[],[]]}}
 const inventory={home:loadBanners('home'),post:loadBanners('post'),promo:loadBanners('promo'),sidebar:window.loopDeployment?.sidebar?(Array.isArray(window.loopDeployment.sidebar[0])?window.loopDeployment.sidebar:[window.loopDeployment.sidebar,[]]):loadBanners('sidebar')};
-let adminPlacement='home',cloudSidebar=null;
+let adminPlacement='home',cloudSidebar=null,hasSavedPromo=null;
 const cloudPlacements='/api/loop-placements/';
 const placementTime=value=>typeof value==='number'?value:Date.parse(value);
 function placementDate(value){
@@ -690,6 +690,7 @@ function placementDate(value){
 }
 function applyCloudAds(placement,result){
  if(result.saved)inventory[placement]=result.slots;
+ if(placement==='promo')hasSavedPromo=result.saved;
  if(placement==='sidebar'&&result.config)cloudSidebar=result.config;
 }
 async function reloadCloudAds(){
@@ -755,9 +756,17 @@ function renderHomeBanners(area,now){
 }
 function renderBanners(){
  const area=el('adSlots'),now=Date.now(),placement=bannerPlacement();
- promoCarousel.update(inventory.promo[0].filter(item=>bannerActive(item,now)),!boardRouteId()&&!writing());
  if(renderedPlacement!==placement){area.replaceChildren();postBannerRotation.forEach(state=>{state.slot=null});renderedHomeBanners=undefined;renderedPlacement=placement}
- if(placement==='home'){renderHomeBanners(area,now);return}
+ if(placement==='home'){
+  renderHomeBanners(area,now);
+  const scheduled=inventory.promo[0].filter(item=>bannerActive(item,now));
+  const useHomeBanners=hasSavedPromo===false&&inventory.promo[0].length===0;
+  const promoArea=el('promoBanners');
+  promoArea.classList.toggle('uses-home-banners',useHomeBanners);
+  promoCarousel.update(useHomeBanners?renderedHomeBanners:scheduled,!boardRouteId()&&!writing());
+  return
+ }
+ promoCarousel.update([],false);
  labels.forEach((label,index)=>{
  const state=postBannerRotation[index],banner=choosePostBanner(index,now);
  if(state.slot&&state.current===banner&&state.operator===operatorMode())return;
@@ -1140,7 +1149,10 @@ function bannerOverview(placement){
  const placementNote={home:'노출 기간 중인 배너를 두 열에 고정 표시합니다. 추가한 배너는 다음 줄에 표시됩니다.',post:'같은 자리에 여러 배너를 추가하면 순서대로 교체됩니다.',sidebar:'노출 기간 중인 배너를 로그인 영역 아래에 한 줄에 하나씩 표시합니다.'};
  if(placement==='promo'){
   const heading=node('div','','loop-promo-admin-heading'),text=node('div');
-  text.append(node('h2','홍보 배너'),node('p','등록 '+inventory.promo[0].length+'개 · 노출 기간에 맞춰 등록 순서대로 표시','sub'));
+  const promoHelp=hasSavedPromo===false&&inventory.promo[0].length===0
+   ?'첫 홍보 배너를 등록하기 전까지 메인 배너가 슬라이드에 표시됩니다.'
+   :'등록 '+inventory.promo[0].length+'개 · 노출 기간에 맞춰 등록 순서대로 표시';
+  text.append(node('h2','홍보 배너'),node('p',promoHelp,'sub'));
   heading.append(text,button('+ 배너 추가',()=>openBannerEditor(0,null),'primary'));
   panel.classList.add('loop-promo-admin');panel.append(heading);
  }else panel.append(node('p',placementNote[placement],'sub'));

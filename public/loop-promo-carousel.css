@@ -1,7 +1,9 @@
 #promoBanners {
   --promo-width: 72%;
+  --promo-ratio: 1200 / 520;
   margin: 16px 0 18px;
 }
+#promoBanners.uses-home-banners { --promo-ratio: 1200 / 320; }
 #promoBanners.is-single { --promo-width: 100%; }
 .loop-promo-viewport { position: relative; overflow: hidden; touch-action: pan-y; }
 .loop-promo-track { position: relative; display: flex; gap: 12px; }
@@ -10,7 +12,7 @@
   position: relative;
   flex: 0 0 var(--promo-width);
   min-width: 0;
-  aspect-ratio: 1200 / 520;
+  aspect-ratio: var(--promo-ratio);
   overflow: hidden;
   border-radius: 16px;
   background: #e7edf7;
