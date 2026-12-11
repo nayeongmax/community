@@ -417,8 +417,8 @@ assert.equal(exactPostSchedule({date:'2026-12-10',time:'11:59'},fixedTime),null)
 assert.equal(exactPostSchedule({date:'2026-12-10',time:'12:00'},fixedTime),null);
 assert.equal(exactPostSchedule({date:'2026-02-30',time:'13:30'},fixedTime),null);
 assert.equal(exactPostSchedule({date:'2026-12-10',time:'24:00'},fixedTime),null);
-assert.equal(exactPostSchedule({date:'2026-12-10',time:'12:35'},fixedTime).publishAt,Date.parse('2026-12-10T03:35:00Z'));
-assert.equal(exactPostSchedule({date:'2026-12-11',time:'00:00'},fixedTime).publishAt,Date.parse('2026-12-10T15:00:00Z'));
+assert.equal(exactPostSchedule({date:'2026-12-10',time:'12:35'},fixedTime),Date.parse('2026-12-10T03:35:00Z'));
+assert.equal(exactPostSchedule({date:'2026-12-11',time:'00:00'},fixedTime),Date.parse('2026-12-10T15:00:00Z'));
 const tomorrow=new Date(Date.now()+33*3600000).toISOString().slice(0,10);
 const scheduledId='774583b3-aa30-45d3-9875-61eebb9fab2e';
 const scheduledPost='/api/public-posts/'+scheduledId;
@@ -433,7 +433,7 @@ const scheduledVideo=await (await videoCall(scheduledPost+'/video?type=video%2Fm
 uploaded.add(scheduledVideo.path);
 const scheduledResponse=await videoCall(scheduledPost,'PUT',{...scheduleInput,video:scheduledVideo.path},scheduledHeaders);
 assert.equal(scheduledResponse.status,201);
-const planned=await scheduledResponse.json();
+let planned=await scheduledResponse.json();
 assert.equal(planned.createdAt,planned.publishAt);
 assert.equal(planned.publishAt,Date.parse(tomorrow+'T10:35:00+09:00'));
 assert.match(planned.nickname,/\d{2}$/);
@@ -444,6 +444,20 @@ assert.equal((await videoCall(scheduledPost+'/discussion')).status,404);
 assert.ok(!(await (await videoCall('/live-sitemap.xml')).text()).includes(scheduledId));
 assert.ok(!(await (await videoCall('/api/public-posts')).json()).posts.some(item=>item.id===scheduledId));
 assert.equal((await (await videoCall(queue,'GET',undefined,operatorHeaders)).json()).posts[0].id,scheduledId);
+assert.equal((await videoCall(queue+'/'+scheduledId)).status,403);
+const draftSchedule=(await (await videoCall(queue+'/'+scheduledId,'GET',undefined,operatorHeaders)).json()).post;
+assert.equal(draftSchedule.body,scheduleInput.body);
+const revisedSchedule={...scheduleInput,nickname:'위버편집자',schedule:{date:tomorrow,time:'10:45'}};
+assert.equal((await videoCall(scheduledPost+'?scheduled=1','PUT',revisedSchedule,scheduledHeaders)).status,200);
+const edited=(await (await videoCall(queue+'/'+scheduledId,'GET',undefined,operatorHeaders)).json()).post;
+assert.equal(edited.nickname,'위버편집자');
+assert.equal(edited.publishAt,Date.parse(tomorrow+'T10:45:00+09:00'));
+assert.equal(edited.videoPath,scheduledVideo.path);
+assert.equal((await videoCall(scheduledPost+'?scheduled=1','PUT',revisedSchedule,videoHeaders)).status,403);
+const rerolled=await videoCall(scheduledPost+'?scheduled=1','PUT',{...revisedSchedule,nickname:''},operatorHeaders);
+assert.equal(rerolled.status,200);
+planned=await rerolled.json();
+assert.match(planned.nickname,/\d{2}$/);
 const cancelId='774583b3-aa30-45d3-9875-61eebb9fab2f';
 assert.equal((await videoCall('/api/public-posts/'+cancelId,'PUT',scheduleInput,scheduledHeaders)).status,201);
 assert.equal((await videoCall(queue+'/'+cancelId,'DELETE',undefined,scheduledHeaders)).status,200);
@@ -460,6 +474,24 @@ try{
   assert.equal((await videoCall('/live-posts/'+cancelId)).status,404);
 }finally{Date.now=actualNow}
 console.log('Operator-only scheduling, timed access to photos and video, cancellation, and sitemap publication verified.');
+
+const guestBoards=handlerFor(store,{'parent-groupbuy':'공구'},origin);
+assert.equal((await adminCall('/api/public-samples/parent-groupbuy?status=public','PATCH',undefined,operatorHeaders)).status,200);
+const groupbuy='/api/public-samples/parent-groupbuy/discussion';
+const guestCall=(path,method='GET',body,headers={})=>guestBoards(new Request(origin+path,{
+  method,body:body&&JSON.stringify(body),headers:{Origin:origin,'Content-Type':'application/json',...headers},
+}));
+const groupbuyStart=await guestCall(groupbuy);
+assert.equal(groupbuyStart.status,200);
+const groupbuyVisitor={Cookie:groupbuyStart.headers.get('set-cookie').split(';')[0]};
+const groupbuyReply={type:'comment',body:'공구 익명 답글',parent:(await groupbuyStart.json()).comments[0].id};
+assert.equal((await guestCall(groupbuy,'POST',groupbuyReply,groupbuyVisitor)).status,400);
+assert.equal((await guestCall(groupbuy,'POST',{...groupbuyReply,password:'anon-fixture'},groupbuyVisitor)).status,200);
+const groupbuyPost='/api/public-posts/774583b3-aa30-45d3-9875-61eebb9fab30';
+const groupbuyInput={boardId:'parent-groupbuy',title:'공구 익명 글',body:'공개 테스트',anonymous:true};
+const groupbuyAuthor={'X-Loop-Edit-Token':'f'.repeat(64)};
+assert.equal((await guestCall(groupbuyPost,'PUT',groupbuyInput,groupbuyAuthor)).status,400);
+assert.equal((await guestCall(groupbuyPost,'PUT',groupbuyInput,{...groupbuyAuthor,'X-Loop-Post-Password':testPassword})).status,201);
 
 const categoryPath='/api/loop-categories';
 const parent='section-ce85f7c3-cf34-42a1-8488-763ec1596a8e';

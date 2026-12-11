@@ -67,12 +67,15 @@
 .loop-detail .comment-head .desc { flex: 1; display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; margin: 0; color: var(--detail-muted); font-size: 13px; }
 .loop-detail .comment-head .desc strong { color: var(--detail-ink); overflow-wrap: anywhere; }
 .loop-detail .comment-head .avatar { display: grid; flex: none; place-items: center; width: 28px; height: 28px; border-radius: 50%; color: #1749a1; background: #e4efff; font-size: 12px; font-weight: 750; }
-.loop-detail .comment-head .comment-heart { margin: 0 0 0 auto; padding: 2px 7px; color: #a9264a; font-size: 13px; white-space: nowrap; }
+.loop-detail .comment-quick-actions { display: flex; gap: 5px; align-items: center; margin-inline-start: auto; }
+.loop-detail .comment-head .comment-heart { margin: 0; padding: 2px 7px; color: #a9264a; font-size: 13px; white-space: nowrap; }
+.loop-detail .comment-reply-action { padding: 2px 8px; color: var(--detail-accent); font-size: 13px; white-space: nowrap; }
 .loop-detail .comment .published { font-size: 15px; line-height: 1.55; }
 .loop-detail .comment .textbtn, .loop-detail .comment .comment-action { padding: 4px 6px; border: 0; background: transparent; color: var(--detail-accent); font-size: 13px; }
 .loop-detail .comment .comment-actions { display: flex; gap: 4px; margin-top: 5px; }
 .loop-detail .comment .danger { color: #a9264a; }
-.loop-detail .comment-form { display: grid; gap: 7px; margin-top: 12px; }
+.loop-detail .comment-form { display: grid; justify-items: stretch; gap: 10px; margin-top: 14px; }
+.loop-detail .comment-credentials { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .loop-detail .comment-form label { display: grid; gap: 3px; font-size: 13px; }
 .loop-detail .comment-form :is(textarea,input) { width: 100%; padding: 7px 10px; border: 1px solid var(--detail-line); border-radius: 8px; color: var(--detail-ink); background: white; }
 .loop-detail .comment-form input { max-width: 220px; }
@@ -80,7 +83,9 @@
 .loop-detail .comment-form button { justify-self: start; font-size: 13px; }
 .loop-detail .comment-form .primary { background: var(--detail-accent); color: white; border-color: var(--detail-accent); }
 .loop-detail .comment-composer { display: flex; min-width: 0; align-items: center; gap: 8px; }
-.loop-detail .comment-composer textarea { min-width: 0; min-height: 46px; padding: 10px 14px; border-radius: 18px; background: #f2f6fc; }
+.loop-detail .comment-composer textarea { flex: 1 1 0; min-width: 0; min-height: 86px; padding: 12px 15px; border-radius: 16px; background: #f2f6fc; }
+.loop-detail [data-comment-form] > .comment-form,
+.loop-detail .loop-comments > .comment-form { padding: 14px; border: 1px solid var(--detail-line); border-radius: 14px; }
 .loop-detail .comment-send { display: grid; flex: 0 0 44px; height: 44px; place-items: center; padding: 0; border-radius: 50%; color: white; background: var(--detail-accent); }
 .loop-detail .comment-send:hover { background: #1749a1; }
 .loop-detail .comment-send:disabled { opacity: .6; cursor: wait; }

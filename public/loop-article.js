@@ -111,9 +111,13 @@ export function mountDiscussion(article, endpoint, initializeSession = false) {
     author.maxLength = 24;
     author.placeholder = '익명';
     authorLabel.append(author);
-    if (!editing) form.append(authorLabel);
     const password = (!editing || editing.passwordProtected) ? passwordField(Boolean(editing)) : null;
-    if (password) form.append(password.label);
+    if (password) {
+      const credentials = element('div', '', 'comment-credentials');
+      if (!editing) credentials.append(authorLabel);
+      credentials.append(password.label);
+      form.append(credentials);
+    }
     const feedback = element('p', '', 'loop-feedback');
     feedback.setAttribute('role', 'status');
     const label = editing ? '댓글 수정' : parent ? '답글 쓰기' : '댓글 쓰기';
@@ -170,10 +174,12 @@ export function mountDiscussion(article, endpoint, initializeSession = false) {
       }, true);
     }, 'comment-heart');
     drawHeart(comment);
-    head.append(avatar, meta, heart);
+    const quickActions = element('div', '', 'comment-quick-actions');
+    quickActions.append(heart);
+    if (!comment.parent) quickActions.append(button('답글', () => openEditor({ parent: comment.id }), 'comment-reply-action'));
+    head.append(avatar, meta, quickActions);
     card.append(head, element('p', comment.body, 'published'));
     const actions = element('div', '', 'comment-actions');
-    if (!comment.parent) actions.append(button('답글', () => openEditor({ parent: comment.id }), 'comment-action'));
     if (comment.own || comment.passwordProtected) {
       actions.append(
         button('수정', () => openEditor({ editing: comment }), 'comment-action'),
@@ -202,7 +208,7 @@ export function mountDiscussion(article, endpoint, initializeSession = false) {
     function openEditor(options) {
       card.querySelector(':scope > form')?.remove();
       const editor = commentForm(options);
-      card.append(editor.form);
+      card.insertBefore(editor.form, card.querySelector(':scope > .comment-replies'));
       editor.field.focus();
     }
     return card;

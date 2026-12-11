@@ -29,5 +29,5 @@ export function isCategoryVisible(config, board) {
 
 export function categoryBoardOptions(config, board) {
   const root=config.options[board.parentId]||{},own=config.options[board.id]||{};
-  return {layout:own.layout||root.layout||'list',login:board.id==='parent-groupbuy'||Boolean(root.login||own.login),operatorOnly:Boolean(root.operatorOnly||own.operatorOnly)};
+  return {layout:own.layout||root.layout||'list',operatorOnly:Boolean(root.operatorOnly||own.operatorOnly)};
 }
