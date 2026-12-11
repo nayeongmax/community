@@ -104,48 +104,70 @@
 .loop-detail .post-attachment-align[data-align="center"] { align-items: center; }
 .loop-detail .post-attachment-align[data-align="right"] { align-items: flex-end; }
 
-.post-action-menu { position: relative; display: inline-block; vertical-align: middle; }
-.post-action-menu[hidden] { display: none; }
+.loop-detail { position: relative; }
+.loop-detail:has(> .post-action-menu) .post-titlebar { padding-inline-end: 42px; }
+.post-action-menu { position: absolute; z-index: 3; inset: 14px 16px auto auto; }
 .post-action-menu summary {
   display: grid;
   place-items: center;
-  min-width: 34px;
-  height: 29px;
-  padding: 0 5px;
-  border: 1px solid #d9e5f5;
-  border-radius: 7px;
-  background: #fff;
+  width: 44px;
+  height: 44px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: #f4f7fb;
   color: #263e65;
   cursor: pointer;
-  font-size: 20px;
+  font-size: 29px;
   line-height: 1;
   list-style: none;
 }
+.post-action-menu summary:hover,.post-action-menu[open] summary { background: #e9f0fc; border-color: #d9e5f5; }
 .post-action-menu summary::-webkit-details-marker { display: none; }
 .post-action-options {
   position: absolute;
   right: 0;
   top: calc(100% + 5px);
-  z-index: 2;
   display: grid;
   gap: 3px;
-  min-width: 96px;
+  min-width: 142px;
   padding: 5px;
   border: 1px solid #d9e5f5;
-  border-radius: 9px;
+  border-radius: 10px;
   background: #fff;
-  box-shadow: 0 7px 20px #152e531a;
+  box-shadow: 0 9px 24px #152e531a;
 }
-.post-action-menu:not([open]) .post-action-options { display: none; }
+.post-action-menu:not([open]) .post-action-options, .loop-detail .post-action-options [hidden], .post-hidden-notice[hidden] { display: none; }
 .loop-detail .post-action-options :is(a,button) {
   display: block;
   width: 100%;
-  padding: 7px 10px;
+  padding: 9px 10px;
   border: 0;
-  border-radius: 5px;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
   text-align: left;
-  font-size: 13px;
+  font: inherit;
+  font-size: 14px;
   white-space: nowrap;
+  cursor: pointer;
 }
-.post-action-options :is(a,button):hover { background: #edf4ff; }
-.post-action-options a:last-child { color: #a03242; }
+.loop-detail .post-action-options :is(a,button):hover { background: #edf4ff; }
+.loop-detail .post-action-options .post-action-danger { color: #a03242; }
+.loop-detail.is-post-hidden > :not(.post-action-menu,.post-hidden-notice,.loop-feedback,.post-report-dialog) { display: none; }
+.post-hidden-notice { padding: 12px 42px 10px 0; }
+.post-hidden-notice p { margin: 0 0 8px; }
+.post-hidden-notice button, .post-report-buttons button { cursor: pointer; }
+.post-report-dialog {
+  width: min(100% - 32px, 350px);
+  padding: 20px;
+  border: 1px solid #d9e5f5;
+  border-radius: 14px;
+  color: #263e65;
+}
+.post-report-dialog::backdrop { background: #17274666; }
+.post-report-dialog h2 { margin: 0 0 14px; font-size: 20px; }
+.post-report-dialog label { display: grid; gap: 6px; }
+.post-report-dialog select { width: 100%; padding: 8px; border: 1px solid #d9e5f5; border-radius: 7px; font: inherit; }
+.post-report-dialog p:empty { display: none; }
+.post-report-buttons { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+.post-report-buttons button[type=submit] { background: #2058bf; color: #fff; }

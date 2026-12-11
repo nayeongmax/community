@@ -7,22 +7,88 @@ export async function postAuthorToken(actor,id) {
   return Array.from(new Uint8Array(bytes),byte=>byte.toString(16).padStart(2,'0')).join('');
 }
 
-export function mountPostActions(menu,id) {
-  if(menu.hidden&&id){
+const hiddenKey='ubervia-hidden-posts-v1';
+function hiddenPosts(){
+  try{return new Set(JSON.parse(localStorage.getItem(hiddenKey)||'[]'));}catch{return new Set();}
+}
+export function isPostHidden(id){return hiddenPosts().has(id);}
+
+function reportPost(article,id,feedback) {
+  const dialog=document.createElement('dialog');
+  dialog.className='post-report-dialog';
+  dialog.setAttribute('aria-label','게시글 신고');
+  dialog.innerHTML='<form><h2>게시글 신고</h2><label>신고 사유<select required><option value="">사유를 선택해 주세요</option><option>광고·도배</option><option>욕설·괴롭힘</option><option>개인정보 노출</option><option>부적절한 콘텐츠</option><option>기타</option></select></label><p role="status"></p><div class="post-report-buttons"><button type="button">취소</button><button type="submit">신고 접수</button></div></form>';
+  const form=dialog.querySelector('form'), submit=form.querySelector('[type=submit]');
+  form.querySelector('[type=button]').onclick=()=>dialog.close();
+  dialog.addEventListener('close',()=>dialog.remove(),{once:true});
+  form.onsubmit=async event=>{
+    event.preventDefault();submit.disabled=true;
+    try{
+      const response=await fetch('/api/loop-post-reports',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({postId:id,reason:form.querySelector('select').value})});
+      const data=await response.json();
+      if(!response.ok)throw new Error(data.message||'신고를 접수하지 못했습니다.');
+      feedback.textContent=data.duplicate?'이미 신고한 게시글입니다.':'신고가 접수됐습니다.';
+      dialog.close();
+    }catch(error){form.querySelector('[role=status]').textContent=error.message||'신고를 접수하지 못했습니다.';}
+    finally{submit.disabled=false;}
+  };
+  article.append(dialog);dialog.showModal();
+}
+
+export function mountPostActions(menu,id,hideId=id) {
+  const ownerActions=[...menu.querySelectorAll('[data-author-action][hidden]')];
+  if(ownerActions.length&&id){
     (async()=>{
       let actor;
       try{actor=localStorage.getItem('loop-preview-actor-v1');}catch{}
       const headers=actor?{'X-Loop-Edit-Token':await postAuthorToken(actor,id)}:{};
       const response=await fetch('/api/public-posts/'+encodeURIComponent(id)+'/manage',{headers});
-      if(response.ok&&(await response.json()).canManage)menu.hidden=false;
+      if(response.ok&&(await response.json()).canManage)for(const action of ownerActions)action.hidden=false;
     })().catch(()=>{});
   }
+  const article=menu.closest('.loop-detail'), summary=menu.querySelector('summary');
+  const feedback=article.querySelector('.loop-feedback');
+  const copy=menu.querySelector('[data-copy-url]');
+  const report=menu.querySelector('[data-report-post]');
+  const hide=menu.querySelector('[data-hide-post]');
+  const notice=document.createElement('div');
+  notice.className='post-hidden-notice';
+  const text=document.createElement('p');text.textContent='이 게시글을 숨겼습니다.';
+  const undo=document.createElement('button');undo.type='button';undo.textContent='숨기기 해제';
+  notice.append(text,undo);menu.after(notice);
+  function drawHidden(hidden){
+    article.classList.toggle('is-post-hidden',hidden);
+    hide.textContent=hidden?'숨기기 해제':'숨기기';
+    notice.hidden=!hidden;
+  }
+  function toggleHidden(){
+    const hidden=hiddenPosts();
+    const next=!hidden.has(hideId);
+    if(next)hidden.add(hideId);else hidden.delete(hideId);
+    try{localStorage.setItem(hiddenKey,JSON.stringify([...hidden]));}
+    catch{feedback.textContent='이 브라우저에 숨기기 설정을 저장할 수 없습니다.';return;}
+    drawHidden(next);menu.open=false;summary.focus();
+  }
+  drawHidden(isPostHidden(hideId));
+  hide.onclick=toggleHidden;
+  undo.onclick=toggleHidden;
+  copy.onclick=async()=>{
+    menu.open=false;summary.focus();
+    try{
+      await navigator.clipboard.writeText(copy.dataset.copyUrl);
+      feedback.textContent='게시글 URL을 복사했습니다.';
+    }catch{
+      const field=document.createElement('input');
+      field.value=copy.dataset.copyUrl;field.readOnly=true;field.setAttribute('aria-label','게시글 URL');
+      feedback.replaceChildren(field);field.select();
+    }
+  };
+  if(report)report.onclick=()=>{menu.open=false;reportPost(article,report.dataset.reportPost,feedback);};
   menu.addEventListener('keydown',event=>{
-    if(event.key==='Escape'&&menu.open){event.preventDefault();menu.open=false;menu.querySelector('summary').focus();}
+    if(event.key==='Escape'&&menu.open){event.preventDefault();menu.open=false;summary.focus();}
   });
   menu.addEventListener('focusout',event=>{if(!menu.contains(event.relatedTarget))menu.open=false;});
 }
-
 
 export function commentComposer(field, submit, label, placeholder) {
   const row = document.createElement('div');
@@ -279,21 +345,6 @@ export function mountDiscussion(article, endpoint, initializeSession = false, vi
       change(() => ({ type: 'vote', vote: vote === 'dislike' && discussion.vote === 'dislike' ? null : vote }), undefined, true);
     });
   }
-  const copy = article.querySelector('[data-copy-url]');
-  copy?.addEventListener('click', async () => {
-    try {
-      await navigator.clipboard.writeText(copy.dataset.copyUrl);
-      status.textContent = '게시글 URL을 복사했습니다.';
-    } catch {
-      const field = element('input');
-      field.value = copy.dataset.copyUrl;
-      field.readOnly = true;
-      field.setAttribute('aria-label', '게시글 URL');
-      status.replaceChildren(field);
-      field.select();
-    }
-  });
-
   async function load() {
     const viewKey = 'loop-view:'+endpoint;
     if (initializeSession) discussion = await request();
