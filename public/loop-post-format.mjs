@@ -4,6 +4,9 @@ export const postSizes = [12, 14, 16, 18, 20, 24, 28, 32];
 export const postHighlights = ['#fff1a8', '#ffdce5', '#d6edff', '#dcf3d9'];
 export const postAlignments = ['left', 'center', 'right'];
 
+export const maxPostAttachments = 12;
+export const postAttachmentId = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
+
 export function photoWidth(value) {
   return Number.isInteger(value) && value >= 80 && value <= 1200 ? value : undefined;
 }
@@ -14,7 +17,7 @@ export function normalizePostFormat(value) {
   const blocks = [], media = new Set();
   for (const block of value) {
     if (block?.media !== undefined) {
-      if (!['photo','video'].includes(block.media) || media.has(block.media)) return undefined;
+      if (typeof block.media !== 'string' || (!['photo','video'].includes(block.media) && !postAttachmentId.test(block.media)) || media.has(block.media) || media.size>=maxPostAttachments) return undefined;
       media.add(block.media);
       blocks.push({media:block.media});
       continue;

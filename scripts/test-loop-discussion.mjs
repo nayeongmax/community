@@ -65,6 +65,7 @@ let etag = 0;
 const store = {
   async *list() { yield { blobs: [...records.keys()].map(key => ({ key })) }; },
   async get(key) { return structuredClone(records.get(key)?.data ?? null); },
+  async delete(key) { records.delete(key); },
   async getWithMetadata(key) { return structuredClone(records.get(key) ?? null); },
   async setJSON(key, data, condition) {
     const current = records.get(key);
@@ -363,9 +364,10 @@ const videoToken = 'c'.repeat(64);
 const videoHeaders = { 'X-Loop-Edit-Token': videoToken, 'X-Loop-Post-Password':testPassword };
 const memberHeaders = { Cookie: 'test-member=1' };
 const uploaded = new Set();
+let videoSequence=0;
 const media = {
   prepare: async (prefix,type,size) => type==='video/mp4'&&size>0&&size<=50_000_000
-    ? {path:prefix+'3d2fa636-86ff-4af9-9a1c-c1041e043342.mp4',url:'https://storage.example/signed-upload'} : null,
+    ? {path:prefix+'3d2fa636-86ff-4af9-9a1c-'+String(++videoSequence).padStart(12,'0')+'.mp4',url:'https://storage.example/signed-upload'} : null,
   exists: async path => uploaded.has(path),
   playback: async () => 'https://storage.example/signed-download',
   remove: async path => { uploaded.delete(path); },
@@ -431,6 +433,50 @@ assert.equal((await videoCall(videoPost,'DELETE',null,videoHeaders)).status,204)
 assert.ok(!uploaded.has(target.path));
 assert.equal((await videoCall(videoAPI)).status,404);
 console.log('Direct video publishing, separate browser playback, member access, and attachment removal verified.');
+
+const manyId='ef0874f3-e6be-4dd3-b142-939a890a7515';
+const manyPost='/api/public-posts/'+manyId;
+const [photoA,photoB,videoA,videoB]=['a','b','c','d'].map(last=>'10c30fed-ee86-471f-a2c6-c49e4384934'+last);
+const photoUrlA=manyPost+'/photo/'+photoA,photoUrlB=manyPost+'/photo/'+photoB;
+const pixels=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jMioAAAAASUVORK5CYII=','base64');
+async function addPhoto(path){
+  return videoHandler(new Request(origin+path,{method:'POST',headers:{Origin:origin,'Content-Type':'image/png',...videoHeaders},body:pixels}));
+}
+assert.equal((await addPhoto(photoUrlA)).status,201);
+assert.equal((await addPhoto(photoUrlB)).status,201);
+assert.equal((await videoCall(photoUrlA)).status,404);
+const paths=[];
+for(let index=0;index<2;index++){
+  const target=await (await videoCall(manyPost+'/video?type=video%2Fmp4&size=1024','POST',null,videoHeaders)).json();
+  uploaded.add(target.path);paths.push(target.path);
+}
+const paragraph=text=>({align:'left',runs:[{text}]});
+const mediaBlock=media=>({media});
+const many={
+  boardId:'work-talk',title:'여러 첨부',body:'첫 문단\n두 번째 문단',
+  format:[paragraph('첫 문단'),mediaBlock(photoB),mediaBlock(videoA),paragraph('두 번째 문단'),mediaBlock(photoA),mediaBlock(videoB)],
+  attachments:[{id:photoA,kind:'photo',width:220},{id:photoB,kind:'photo',width:410},{id:videoA,kind:'video',path:paths[0]},{id:videoB,kind:'video',path:paths[1]}],
+};
+assert.equal((await videoCall(manyPost,'PUT',many,videoHeaders)).status,201);
+const manyDetail='/live-posts/'+manyId;
+const renderedMany=await (await videoCall(manyDetail)).text();
+assert.match(renderedMany,new RegExp('첫 문단[\\s\\S]*width="410"[^>]*'+photoB+'[\\s\\S]*'+videoA+'[\\s\\S]*두 번째 문단[\\s\\S]*width="220"[^>]*'+photoA+'[\\s\\S]*'+videoB));
+assert.deepEqual(Buffer.from(await (await videoCall(photoUrlB)).arrayBuffer()),pixels);
+assert.equal((await videoCall(manyPost+'/video/'+videoB)).status,302);
+const auth=await (await videoCall(manyPost+'/manage','POST',null,passwordOnly)).json();
+assert.deepEqual(auth.post.attachments.map(asset=>asset.id),[photoB,videoA,photoA,videoB]);
+const kept={...many,format:[mediaBlock(photoA),paragraph('첫 문단'),mediaBlock(videoB),paragraph('두 번째 문단')],attachments:[{id:photoA,kind:'photo',width:300},{id:videoB,kind:'video'}]};
+assert.equal((await videoCall(manyPost,'PUT',kept,{'X-Loop-Post-Grant':auth.grant})).status,200);
+assert.equal((await videoCall(photoUrlB)).status,404);
+assert.ok(![...records.keys()].some(key=>key.endsWith('/'+photoB)));
+assert.equal(uploaded.has(paths[0]),false);
+assert.equal(uploaded.has(paths[1]),true);
+assert.match(await (await videoCall(manyDetail)).text(),new RegExp('width="300"[^>]*'+photoA+'[\\s\\S]*첫 문단'));
+assert.equal((await videoCall(manyPost,'DELETE',null,videoHeaders)).status,204);
+assert.equal((await videoCall(photoUrlA)).status,404);
+assert.equal(uploaded.has(paths[1]),false);
+console.log('Multiple photos and videos retain independent positions and widths across edits.');
+
 
 const fixedTime=Date.parse('2026-12-10T03:00:00Z');
 assert.equal(exactPostSchedule({date:'2026-12-10',time:'11:59'},fixedTime),null);

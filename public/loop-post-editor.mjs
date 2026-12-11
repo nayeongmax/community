@@ -1,5 +1,5 @@
 import { maxHashtags, readHashtags } from './loop-post-content.mjs';
-import { formattedText, normalizePostFormat, photoWidth, postAlignments, postFormatMarkup, postHighlights, postSizes } from './loop-post-format.mjs';
+import { formattedText, maxPostAttachments, normalizePostFormat, photoWidth, postAlignments, postFormatMarkup, postHighlights, postSizes } from './loop-post-format.mjs';
 
 const fontChoices = [12, 14, 16, 18, 24, 28, 32];
 const sizeNames = ['x-small', 'small', 'medium', 'large', 'x-large', 'xx-large', 'xxx-large'];
@@ -96,9 +96,9 @@ export function mountPostEditor({ node, textarea, initial, assets, onError, trad
   }
 
   function mediaBlock(kind, asset, placeholder) {
-    const previous=media.get(kind);
+    const id=asset.id||crypto.randomUUID();
     const block=node('div','','post-editor-media');
-    block.contentEditable='false';block.dataset.postMedia=kind;
+    block.contentEditable='false';block.dataset.postMedia=id;
     const frame=node('div','','post-editor-media-frame');
     const player=node(kind==='photo'?'img':'video');
     player.draggable=false;
@@ -137,7 +137,7 @@ export function mountPostEditor({ node, textarea, initial, assets, onError, trad
       event.preventDefault();shift(event.key==='ArrowUp');
     };
     remove.title=mediaNames[kind]+' 삭제';remove.setAttribute('aria-label',remove.title);
-    remove.onclick=()=>{if(asset.file)URL.revokeObjectURL(src);media.delete(kind);block.remove();editor.focus();remember();};
+    remove.onclick=()=>{if(asset.file)URL.revokeObjectURL(src);media.delete(id);block.remove();editor.focus();remember();};
     actions.append(move,remove,directions); frame.append(actions);
     if(kind==='photo'){
       const handle=node('button','↘','post-image-resize');
@@ -163,13 +163,11 @@ export function mountPostEditor({ node, textarea, initial, assets, onError, trad
       };
       frame.append(handle);
     }
-    if(previous?.file)URL.revokeObjectURL(previous.url);
-    Object.assign(asset,{url:src,block});
-    media.set(kind,asset);
+    Object.assign(asset,{id,kind,url:src,block});
+    media.set(id,asset);
     if(placeholder)placeholder.replaceWith(block);
     else {
       insertAt(block,priorSelection);
-      previous?.block.remove();
       if(!block.nextSibling)block.after(paragraph());
       const selection=getSelection();
       const after=document.createRange();
@@ -183,23 +181,25 @@ export function mountPostEditor({ node, textarea, initial, assets, onError, trad
 
   function toolbarUpload(kind, accept) {
     const input=node('input'),button=node('button',kind==='photo'?'사진':'동영상');
-    input.type='file';input.accept=accept;input.hidden=true;
+    input.type='file';input.accept=accept;input.hidden=true;input.multiple=true;
     button.type='button';button.setAttribute('aria-label',mediaNames[kind]+' 첨부');
     button.onmousedown=event=>event.preventDefault();
     button.onclick=()=>{remember();input.click();};
     input.onchange=()=>{
-      const file=input.files[0];
+      const files=[...input.files];
       input.value='';
-      if(!file)return;
+      if(!files.length)return;
+      const count=[...editor.querySelectorAll('[data-post-media]')].length;
+      if(count+files.length>maxPostAttachments){onError('한 글에 사진과 동영상을 합쳐 최대 '+maxPostAttachments+'개까지 첨부할 수 있어요.');return;}
       const fallback={png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',webp:'image/webp',mp4:'video/mp4',webm:'video/webm'};
-      const mime=file.type||fallback[file.name.split('.').pop().toLowerCase()];
+      const selected=files.map(file=>({file,mime:file.type||fallback[file.name.split('.').pop().toLowerCase()]}));
       const limit=kind==='photo'?2*1024*1024:50_000_000;
-      if(!accept.split(',').includes(mime)||file.size>limit) {
+      if(selected.some(({file,mime})=>!accept.split(',').includes(mime)||!file.size||file.size>limit)) {
         onError(kind==='photo'?'사진은 2MB 이내의 PNG·JPG·WebP를 첨부해 주세요.':'동영상은 50MB 이내의 MP4·WebM을 첨부해 주세요.');
         return;
       }
       onError('');
-      mediaBlock(kind,{file,mime});
+      for(const asset of selected)mediaBlock(kind,asset);
     };
     toolbar.append(button,input);
     return button;
@@ -263,13 +263,12 @@ export function mountPostEditor({ node, textarea, initial, assets, onError, trad
   const videoButton=toolbarUpload('video','video/mp4,video/webm');
   videoButton.hidden=trade;
   const placeholders=[...editor.querySelectorAll('[data-post-media]')];
-  for(const kind of ['photo','video']){
-    const placeholder=placeholders.find(item=>item.dataset.postMedia===kind);
-    if(assets?.[kind]) {
-      if(!placeholder){const item=node('div');editor.append(item);mediaBlock(kind,assets[kind],item);}
-      else mediaBlock(kind,assets[kind],placeholder);
-    } else placeholder?.remove();
+  for(const asset of assets||[]){
+    const placeholder=placeholders.find(item=>item.dataset.postMedia===asset.id)||node('div');
+    if(!placeholder.parentNode)editor.append(placeholder);
+    mediaBlock(asset.kind,asset,placeholder);
   }
+  for(const item of placeholders)if(item.parentNode)item.remove();
   editor.addEventListener('dragover',event=>{
     event.preventDefault();
     if(!dragBlock)return;
@@ -305,7 +304,7 @@ export function mountPostEditor({ node, textarea, initial, assets, onError, trad
       if(!format)return null;
       const text=formattedText(format).trim();
       const styled=format.some(block=>block.media||block.align!=='left'||block.runs.some(run=>Object.keys(run).length>1));
-      return {text,format:styled?format:null,photo:format.some(block=>block.media==='photo')?media.get('photo'):undefined,video:format.some(block=>block.media==='video')?media.get('video'):undefined};
+      return {text,format:styled?format:null,assets:format.filter(block=>block.media).map(block=>media.get(block.media)).filter(Boolean)};
     },
   };
 }
