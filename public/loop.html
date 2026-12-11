@@ -227,12 +227,13 @@ function discussion(cafe,key){
  function commentForm(parent){
   const form=node('form','','comment-form'),field=node('textarea'),submit=node('button',parent?'답글 등록':'댓글 등록'),nickname=node('input'),nicknameLabel=node('label','닉네임');
   nickname.maxLength=24;nickname.required=true;nicknameLabel.append(nickname);field.required=true;field.maxLength=800;field.rows=2;
-  const password=loggedIn?null:commentPassword();
+  const operatorComment=operatorSession.signedIn;
+  const password=loggedIn||operatorComment?null:commentPassword();
   if(password){const credentials=node('div','','comment-credentials');credentials.append(nicknameLabel,password.label);form.append(credentials)}
   form.append(commentComposer(field,submit,parent?'답글 쓰기':'댓글 쓰기',parent?'답글을 남겨주세요.':'댓글을 남겨주세요.'));
   form.onsubmit=async event=>{
    event.preventDefault();const body=field.value.trim();
-   const author=password?postNickname(nickname.value):currentProfile().nickname;
+   const author=password?postNickname(nickname.value):operatorComment?'운영자':currentProfile().nickname;
    if(!body||!author||(password&&(password.input.value.trim().length<4||password.input.value.length>128))){status.textContent='댓글 내용과 닉네임, 4~128자의 비밀번호를 확인해 주세요.';return}
    if(submit.disabled)return;submit.disabled=true;
    try{

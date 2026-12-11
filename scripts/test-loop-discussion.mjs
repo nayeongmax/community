@@ -437,7 +437,7 @@ console.log('Direct video publishing, separate browser playback, member access, 
 const ownedId='774583b3-aa30-45d3-9875-61eebb9fadde';
 const ownedPath='/api/public-posts/'+ownedId;
 const ownedDetail='/live-posts/'+ownedId;
-const memberStoreHandler=handlerFor(store,{'work-talk':'부업 수다'},origin,operatorSecret,{
+const memberStoreHandler=handlerFor(store,{'work-talk':'부업 수다','parent-talk':'육아수다'},origin,operatorSecret,{
   video:media,
   member:async request=>{
     const cookie=request.headers.get('cookie')||'';
@@ -479,6 +479,19 @@ const replyFromMember=await memberRequest(discussionPath,'POST',{type:'comment',
 assert.equal(replyFromMember.status,200);
 assert.equal((await replyFromMember.json()).comments[1].author,'다른 회원');
 assert.equal((await memberRequest(discussionPath,'POST',{type:'comment',parent:ownComment.id,body:'비회원 답글',author:'비회원',password:'1234'},{Cookie:anotherVisitor})).status,200);
+const operatorCommentHeaders={Cookie:signedInHeaders.Cookie+'; '+visitorCookie};
+const confirmedCommentHeaders={Cookie:operatorHeaders.Cookie+'; '+anotherVisitor};
+assert.equal((await (await memberRequest(discussionPath,'GET',undefined,operatorCommentHeaders)).json()).memberComment,true);
+const operatorReply=await memberRequest(discussionPath,'POST',{type:'comment',parent:ownComment.id,body:'운영자 답글'},operatorCommentHeaders);
+assert.equal(operatorReply.status,200);
+const savedOperatorReply=(await operatorReply.json()).comments.at(-1);
+assert.equal(savedOperatorReply.author,'운영자');
+assert.equal(savedOperatorReply.passwordProtected,false);
+assert.equal((await memberRequest(discussionPath,'POST',{type:'edit',id:savedOperatorReply.id,body:'다른 브라우저에서 작성자 확인'},confirmedCommentHeaders)).status,200);
+assert.equal((await memberRequest(discussionPath,'POST',{type:'edit',id:savedOperatorReply.id,body:'다른 사용자 수정'},{Cookie:visitorCookie})).status,403);
+assert.equal((await (await memberRequest(discussionPath,'GET',undefined,confirmedCommentHeaders)).json()).memberComment,true);
+const sampleOperatorDiscussion='/api/public-samples/parent-talk/discussion';
+assert.equal((await memberRequest(sampleOperatorDiscussion,'POST',{type:'comment',body:'운영자 댓글'},confirmedCommentHeaders)).status,200);
 const reportPath='/api/loop-post-reports';
 const reportData={postId:ownedId,reason:'광고·도배'};
 assert.equal((await memberRequest(reportPath,'POST',{...reportData,reason:'잘못된 사유'},{Cookie:visitorCookie})).status,400);
