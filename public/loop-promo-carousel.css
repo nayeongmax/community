@@ -1,18 +1,18 @@
 #promoBanners {
-  --promo-width: 72%;
-  --promo-ratio: 1200 / 520;
+  --promo-gap: 12px;
+  --promo-width: calc(50% - var(--promo-gap));
   margin: 16px 0 18px;
 }
-#promoBanners.uses-home-banners { --promo-ratio: 1200 / 440; }
 #promoBanners.is-single { --promo-width: 100%; }
 .loop-promo-viewport { position: relative; overflow: hidden; touch-action: pan-y; }
-.loop-promo-track { position: relative; display: flex; gap: 12px; }
+.loop-promo-track { position: relative; display: flex; gap: var(--promo-gap); }
 .loop-promo-track.is-moving { transition: transform 1000ms cubic-bezier(.35,.05,.3,1); }
 .loop-promo-slide {
   position: relative;
   flex: 0 0 var(--promo-width);
   min-width: 0;
-  aspect-ratio: var(--promo-ratio);
+  aspect-ratio: 1200 / 520;
+  min-height: clamp(118px, 23vw, 236px);
   overflow: hidden;
   border-radius: 16px;
   background: #e7edf7;
@@ -67,8 +67,7 @@
 .loop-promo-admin .ad-summary img { aspect-ratio: 1200 / 520; height: auto; object-fit: cover; }
 .loop-promo-editor .banner-media { aspect-ratio: 1200 / 520; }
 @media (max-width: 620px) {
-  #promoBanners { --promo-width: 87%; }
-  .loop-promo-track { gap: 8px; }
+  #promoBanners { --promo-gap: 8px; --promo-width: 68%; }
   .loop-promo-slide { border-radius: 12px; }
   .loop-promo-arrow { width: 28px; height: 28px; font-size: 20px; }
   .loop-promo-prev { inset-inline-start: 3px; }

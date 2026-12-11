@@ -679,8 +679,8 @@ const bannerKey='loop-preview-ad-slots-v1';
 const bannerKeys={home:bannerKey,post:'loop-preview-post-ad-slots-v1',sidebar:'loop-preview-sidebar-ad-slots-v1',promo:'loop-preview-promo-ad-slots-v1'};
 const labels=['왼쪽 배너','오른쪽 배너'];
 function loadBanners(placement='home'){try{const stored=JSON.parse(storage.get(bannerKeys[placement],'[]'));return labels.map((_,index)=>Array.isArray(stored?.[index])?stored[index]:stored?.[index]?[{...stored[index],id:'legacy-'+index}]:[])}catch{return [[],[]]}}
-const inventory={home:loadBanners('home'),post:loadBanners('post'),promo:loadBanners('promo'),sidebar:window.loopDeployment?.sidebar?(Array.isArray(window.loopDeployment.sidebar[0])?window.loopDeployment.sidebar:[window.loopDeployment.sidebar,[]]):loadBanners('sidebar')};
-let adminPlacement='home',cloudSidebar=null,hasSavedPromo=null;
+const inventory={home:loadBanners('home'),post:loadBanners('post'),promo:livePublishing()?[[],[]]:loadBanners('promo'),sidebar:window.loopDeployment?.sidebar?(Array.isArray(window.loopDeployment.sidebar[0])?window.loopDeployment.sidebar:[window.loopDeployment.sidebar,[]]):loadBanners('sidebar')};
+let adminPlacement='home',cloudSidebar=null;
 const cloudPlacements='/api/loop-placements/';
 const placementTime=value=>typeof value==='number'?value:Date.parse(value);
 function placementDate(value){
@@ -690,8 +690,7 @@ function placementDate(value){
  return new Date(time-date.getTimezoneOffset()*60000).toISOString().slice(0,16)
 }
 function applyCloudAds(placement,result){
- if(result.saved)inventory[placement]=result.slots;
- if(placement==='promo')hasSavedPromo=result.saved;
+ if(result.saved||placement==='promo')inventory[placement]=result.slots;
  if(placement==='sidebar'&&result.config)cloudSidebar=result.config;
 }
 async function reloadCloudAds(){
@@ -760,11 +759,7 @@ function renderBanners(){
  if(renderedPlacement!==placement){area.replaceChildren();postBannerRotation.forEach(state=>{state.slot=null});renderedHomeBanners=undefined;renderedPlacement=placement}
  if(placement==='home'){
   renderHomeBanners(area,now);
-  const scheduled=inventory.promo[0].filter(item=>bannerActive(item,now));
-  const useHomeBanners=hasSavedPromo===false&&inventory.promo[0].length===0;
-  const promoArea=el('promoBanners');
-  promoArea.classList.toggle('uses-home-banners',useHomeBanners);
-  promoCarousel.update(useHomeBanners?renderedHomeBanners:scheduled,!boardRouteId()&&!writing());
+  promoCarousel.update(inventory.promo[0].filter(item=>bannerActive(item,now)),!boardRouteId()&&!writing());
   return
  }
  promoCarousel.update([],false);
@@ -1150,8 +1145,8 @@ function bannerOverview(placement){
  const placementNote={home:'노출 기간 중인 배너를 두 열에 고정 표시합니다. 추가한 배너는 다음 줄에 표시됩니다.',post:'같은 자리에 여러 배너를 추가하면 순서대로 교체됩니다.',sidebar:'노출 기간 중인 배너를 로그인 영역 아래에 한 줄에 하나씩 표시합니다.'};
  if(placement==='promo'){
   const heading=node('div','','loop-promo-admin-heading'),text=node('div');
-  const promoHelp=hasSavedPromo===false&&inventory.promo[0].length===0
-   ?'첫 홍보 배너를 등록하기 전까지 메인 배너가 슬라이드에 표시됩니다.'
+  const promoHelp=inventory.promo[0].length===0
+   ?'등록된 홍보 배너가 없습니다. 배너를 추가하면 노출 기간에 맞춰 메인 슬라이드에 표시됩니다.'
    :'등록 '+inventory.promo[0].length+'개 · 노출 기간에 맞춰 등록 순서대로 표시';
   text.append(node('h2','홍보 배너'),node('p',promoHelp,'sub'));
   heading.append(text,button('+ 배너 추가',()=>openBannerEditor(0,null),'primary'));
@@ -1283,7 +1278,7 @@ function render(){if(playingUrl){URL.revokeObjectURL(playingUrl);playingUrl=unde
  if(accountPage){if(livePublishing()&&liveMember.configured===null)view.append(node('p','로그인 상태를 확인하는 중입니다.','panel'));else if(loggedIn)accountViews.open(view,location.hash);else login(location.hash);return}
  if(location.hash==='#operator-login'){location.replace('/operator-login');return}
  if(routeManagePost(view)||routeWrite(view)||routePost(view))return;lastViewed='';const cafe=selected();if(location.hash==='#banner-admin'){renderBannerAdmin(view);return}if(['#login','#signup','#lookup','#recover','#reset-password'].includes(location.hash)){loginPage(view,location.hash.slice(1));return}if(cafe)renderCafe(view,cafe);else if(boardPathId(location.pathname)&&!location.hash&&!currentSection())view.append(node('p','게시판을 찾을 수 없습니다.','panel'));else renderDirectory(view)}
-el('home').href=boardLink('');el('account').onclick=()=>login();window.addEventListener('hashchange',()=>{if(el('dialog').open)el('dialog').close();query=new URLSearchParams(location.search).get('q')||'';render();if(operatorMode()&&location.hash==='#banner-admin'&&pendingBannerEditor!==null){const index=pendingBannerEditor;pendingBannerEditor=null;openBannerEditor(index,null)}});window.addEventListener('storage',event=>{if(event.key===sidebarKey){refreshSidebarAd();return}if(event.key===moderationKey){moderation=loadModeration();if(el('dialog').open)el('dialog').close();render();return}const placement=Object.keys(bannerKeys).find(key=>event.key===bannerKeys[key]);if(placement){inventory[placement]=loadBanners(placement);renderBanners();refreshSidebarAd();return}if(event.key!==postKey&&event.key!==cafeKey)return;try{posts=JSON.parse(storage.get(postKey,'{}'));created=JSON.parse(storage.get(cafeKey,'[]'));cafes.splice(0,cafes.length,noticeBoard,...boards,...created,...defaultCafes,...localSamples);if(!el('dialog').open)render()}catch{}});setInterval(()=>{renderBanners();refreshSidebarAd()},1000);render();if(livePublishing()){initLiveMember();refreshPublicPosts();updateOperatorSession();setInterval(refreshPublicPosts,30000)}
+el('home').href=boardLink('');el('account').onclick=()=>login();window.addEventListener('hashchange',()=>{if(el('dialog').open)el('dialog').close();query=new URLSearchParams(location.search).get('q')||'';render();if(operatorMode()&&location.hash==='#banner-admin'&&pendingBannerEditor!==null){const index=pendingBannerEditor;pendingBannerEditor=null;openBannerEditor(index,null)}});window.addEventListener('storage',event=>{if(event.key===sidebarKey){refreshSidebarAd();return}if(event.key===moderationKey){moderation=loadModeration();if(el('dialog').open)el('dialog').close();render();return}const placement=Object.keys(bannerKeys).find(key=>event.key===bannerKeys[key]);if(placement){if(placement==='promo'&&livePublishing())return;inventory[placement]=loadBanners(placement);renderBanners();refreshSidebarAd();return}if(event.key!==postKey&&event.key!==cafeKey)return;try{posts=JSON.parse(storage.get(postKey,'{}'));created=JSON.parse(storage.get(cafeKey,'[]'));cafes.splice(0,cafes.length,noticeBoard,...boards,...created,...defaultCafes,...localSamples);if(!el('dialog').open)render()}catch{}});setInterval(()=>{renderBanners();refreshSidebarAd()},1000);render();if(livePublishing()){initLiveMember();refreshPublicPosts();updateOperatorSession();setInterval(refreshPublicPosts,30000)}
 initCategories();
 if(livePublishing())window.addEventListener('focus',updateOperatorSession);
 </script></body></html>
