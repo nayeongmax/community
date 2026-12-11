@@ -78,12 +78,12 @@ export function mountPostEditor({ node, textarea, initial, assets, onError, trad
       editor.insertBefore(block,editor.childNodes[range.startOffset]||null);
       return;
     }
-    let line = anchor.nodeType===Node.ELEMENT_NODE?anchor:anchor.parentNode;
+    let line = anchor;
     while (line.parentNode !== editor) line=line.parentNode;
     if (line.dataset?.postMedia) { line.after(block); return; }
     if(line.nodeType===Node.TEXT_NODE) {
-      line.after(line.splitText(range.startOffset));
-      line.after(block);
+      const before=line.data.slice(0,range.startOffset), after=line.data.slice(range.startOffset);
+      line.replaceWith(...(before?[paragraph(before)]:[]),block,...(after?[paragraph(after)]:[]));
       return;
     }
     const after = line.cloneNode(false);
@@ -208,7 +208,7 @@ export function mountPostEditor({ node, textarea, initial, assets, onError, trad
   function clearDrop() { dropTarget?.classList.remove('media-drop-before','media-drop-after');dropTarget=null; }
   function dropPosition(event) {
     let target=event.target;
-    while(target!==editor&&target?.parentNode!==editor)target=target?.parentNode;
+    while(target&&target!==editor&&target.parentNode!==editor)target=target.parentNode;
     if(!target||target===editor||target===dragBlock)return null;
     const rect=target.getBoundingClientRect();
     return {target,before:event.clientY<rect.top+rect.height/2};
